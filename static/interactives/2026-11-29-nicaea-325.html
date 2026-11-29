@@ -1,0 +1,293 @@
+<title>Nicaea 325 Study</title>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    .card-flip { perspective: 1000px; }
+    .card-inner { transition: transform 0.5s; transform-style: preserve-3d; position: relative; }
+    .card-flip.flipped .card-inner { transform: rotateY(180deg); }
+    .card-front, .card-back { backface-visibility: hidden; }
+    .card-back { transform: rotateY(180deg); position: absolute; inset: 0; }
+  </style>
+<style>html,body{background:#fafaf9;color:#1c1917}</style>
+<div class="bg-stone-50 text-stone-900 min-h-screen">
+  <header class="bg-stone-900 text-stone-100 py-6 px-4 shadow-md">
+    <div class="max-w-3xl mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div>
+        <p class="text-xs uppercase tracking-widest text-amber-400 font-semibold">Gemini Daily · Learn Today (Sun Nov 29, 2026)</p>
+        <h1 class="text-2xl font-bold mt-1">Arianism &amp; the Council of Nicaea (325 AD)</h1>
+      </div>
+      <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-amber-500/20 text-amber-300 border border-amber-500/30 self-start sm:self-center">
+        Made with Gemini · 5-min interactive
+      </span>
+    </div>
+  </header>
+
+  <main class="max-w-3xl mx-auto px-4 py-6 space-y-6">
+    <!-- Tabs -->
+    <nav class="flex gap-2 border-b border-stone-200 pb-2 overflow-x-auto" aria-label="Study sections">
+      <button id="tab-overview" class="tab-btn px-4 py-2 rounded-lg text-sm font-semibold bg-amber-700 text-white" data-tab="overview">1. Key Terms Flashcards</button>
+      <button id="tab-timeline" class="tab-btn px-4 py-2 rounded-lg text-sm font-semibold bg-stone-200 text-stone-700 hover:bg-stone-300" data-tab="timeline">2. Timeline (318–381 AD)</button>
+      <button id="tab-quiz" class="tab-btn px-4 py-2 rounded-lg text-sm font-semibold bg-stone-200 text-stone-700 hover:bg-stone-300" data-tab="quiz">3. Quick Check (5 Qs)</button>
+    </nav>
+
+    <!-- Section 1: Flashcards -->
+    <section id="panel-overview" class="tab-panel space-y-4">
+      <div class="flex items-center justify-between">
+        <p class="text-sm text-stone-600">Tap a card to flip between the term and its plain-English definition.</p>
+        <span id="card-counter" class="text-xs font-semibold text-stone-500">Card 1 of 5</span>
+      </div>
+
+      <div id="flashcard" class="card-flip cursor-pointer select-none" role="button" tabindex="0" aria-label="Flip flashcard">
+        <div class="card-inner bg-white rounded-2xl border border-stone-200 shadow-sm min-h-[210px] p-6 flex flex-col justify-center items-center text-center">
+          <div class="card-front w-full">
+            <span class="text-xs uppercase tracking-wider text-amber-700 font-semibold">Term</span>
+            <h2 id="card-term" class="text-2xl font-bold text-stone-900 mt-2">Homoousios (ὁμοούσιος)</h2>
+            <p class="text-xs text-stone-400 mt-4">Click or press Enter to reveal meaning</p>
+          </div>
+          <div class="card-back w-full bg-amber-50 rounded-2xl p-6 flex flex-col justify-center items-center">
+            <span class="text-xs uppercase tracking-wider text-amber-800 font-semibold">Meaning &amp; Why It Matters</span>
+            <p id="card-def" class="text-base text-stone-800 mt-2 leading-relaxed"></p>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex justify-between items-center pt-2">
+        <button id="prev-card" class="px-4 py-2 rounded-lg bg-stone-200 hover:bg-stone-300 text-sm font-medium">Previous</button>
+        <button id="flip-card" class="px-4 py-2 rounded-lg bg-amber-700 hover:bg-amber-800 text-white text-sm font-medium">Flip Card</button>
+        <button id="next-card" class="px-4 py-2 rounded-lg bg-stone-200 hover:bg-stone-300 text-sm font-medium">Next</button>
+      </div>
+    </section>
+
+    <!-- Section 2: Timeline -->
+    <section id="panel-timeline" class="tab-panel hidden space-y-4">
+      <p class="text-sm text-stone-600">Select any milestone to see what happened and how the church responded.</p>
+      <div id="timeline-buttons" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+      <div id="timeline-detail" class="bg-white rounded-2xl border border-stone-200 p-5 shadow-sm">
+        <span id="tl-year" class="text-xs font-bold uppercase tracking-wider text-amber-700"></span>
+        <h3 id="tl-title" class="text-lg font-bold text-stone-900 mt-1"></h3>
+        <p id="tl-body" class="text-sm text-stone-700 mt-2 leading-relaxed"></p>
+      </div>
+    </section>
+
+    <!-- Section 3: Quiz -->
+    <section id="panel-quiz" class="tab-panel hidden space-y-4">
+      <div class="flex items-center justify-between">
+        <span id="quiz-progress" class="text-xs font-semibold text-stone-500">Question 1 of 5</span>
+        <span id="quiz-score" class="text-xs font-semibold text-amber-700">Score: 0 / 5</span>
+      </div>
+      <div class="bg-white rounded-2xl border border-stone-200 p-6 shadow-sm space-y-4">
+        <h3 id="quiz-question" class="text-lg font-semibold text-stone-900"></h3>
+        <div id="quiz-options" class="space-y-2"></div>
+        <div id="quiz-feedback" class="hidden rounded-xl p-3 text-sm"></div>
+        <div class="flex justify-end">
+          <button id="quiz-next" class="hidden px-4 py-2 rounded-lg bg-amber-700 hover:bg-amber-800 text-white text-sm font-medium">Next Question</button>
+          <button id="quiz-restart" class="hidden px-4 py-2 rounded-lg bg-stone-800 hover:bg-stone-900 text-white text-sm font-medium">Restart Quiz</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const flashcards = [
+      {
+        term: "Homoousios (ὁμοούσιος)",
+        def: "\"Of the same substance / essence.\" Used at Nicaea (325 AD) to affirm that God the Son shares the exact same divine nature as God the Father—not a lesser or created nature."
+      },
+      {
+        term: "Arianism",
+        def: "The teaching of Arius (an Alexandrian presbyter) that the Son was created by the Father out of nothing, and therefore \"there was a time when he was not.\" Rejected as heresy at Nicaea."
+      },
+      {
+        term: "Homoiousios (ὁμοιούσιος)",
+        def: "\"Of a similar substance\" (notice the extra Greek letter iota). A later compromise term meaning the Son is like the Father, but not identical in essence. Athanasius argued only \"same substance\" protects salvation."
+      },
+      {
+        term: "Athanasius of Alexandria",
+        def: "Deacon at Nicaea and later bishop of Alexandria who defended Nicene orthodoxy through five exiles. His key argument: only a truly divine Savior can unite humanity to God."
+      },
+      {
+        term: "Nicene-Constantinopolitan Creed (381 AD)",
+        def: "The expanded version of the 325 AD creed affirmed at the Council of Constantinople, clarifying the full deity of the Holy Spirit alongside the Father and the Son."
+      }
+    ];
+
+    const timeline = [
+      {
+        year: "c. 318 AD",
+        title: "Controversy Erupts in Alexandria",
+        body: "Arius teaches that only the Father is truly eternal, while the Son is the highest created being. Bishop Alexander of Alexandria excommunicates Arius, and the dispute spreads across the eastern empire."
+      },
+      {
+        year: "325 AD",
+        title: "First Council of Nicaea",
+        body: "Emperor Constantine summons ~300 bishops to Nicaea (modern Iznik, Turkey). The council condemns Arianism and adopts the Creed of Nicaea, declaring the Son \"begotten, not made, of one substance (homoousios) with the Father.\""
+      },
+      {
+        year: "328–373 AD",
+        title: "Athanasius & the Long Struggle",
+        body: "Nicaea did not end the debate overnight. Arian-leaning emperors exile Athanasius five times, yet his writings (like On the Incarnation) help persuade the church that salvation requires a fully divine Christ."
+      },
+      {
+        year: "381 AD",
+        title: "Council of Constantinople",
+        body: "With the Cappadocian Fathers (Basil, Gregory of Nazianzus, Gregory of Nyssa) clarifying \"one essence, three persons,\" the council reaffirms Nicaea and expands the creed's section on the Holy Spirit."
+      }
+    ];
+
+    const quiz = [
+      {
+        q: "What slogan summarized Arius's view of God the Son?",
+        options: [
+          "\"There was a time when he was not\"",
+          "\"Three persons in one substance\"",
+          "\"He only appeared to have a human body\"",
+          "\"The Father and Son are simply two names for one person\""
+        ],
+        answer: 0,
+        explain: "Arius argued the Son was a created being with a beginning, famously saying \"there was when he was not.\""
+      },
+      {
+        q: "What does the Greek word homoousios mean in the Nicene Creed?",
+        options: [
+          "Of a similar substance",
+          "Of the same substance / essence",
+          "Created before time",
+          "Adopted at baptism"
+        ],
+        answer: 1,
+        explain: "Homoousios means \"same substance\" (consubstantial)—the Son is fully God, sharing the Father's exact divine nature."
+      },
+      {
+        q: "Why did Athanasius insist that Jesus must be fully God to save us?",
+        options: [
+          "Only God can conquer sin and death and bring humanity into fellowship with God",
+          "Angels refused to become human",
+          "Emperor Constantine required it for Roman law",
+          "It was the easiest way to translate Hebrew into Greek"
+        ],
+        answer: 0,
+        explain: "Athanasius argued that a creature cannot rescue creation or give us divine life—only God himself can bridge the gap."
+      },
+      {
+        q: "Which 381 AD council reaffirmed Nicaea and expanded the creed's teaching on the Holy Spirit?",
+        options: [
+          "Council of Ephesus",
+          "Council of Chalcedon",
+          "First Council of Constantinople",
+          "Council of Trent"
+        ],
+        answer: 2,
+        explain: "Constantinople (381 AD) gave us the Nicene-Constantinopolitan Creed still recited in churches today."
+      },
+      {
+        q: "How did the Cappadocian Fathers help resolve confusion around Nicaea?",
+        options: [
+          "They distinguished ousia (one divine essence) from hypostasis (three distinct persons)",
+          "They replaced Greek terms with Latin legal terms only",
+          "They declared that Arianism and orthodoxy meant the same thing",
+          "They removed the Son from the creed"
+        ],
+        answer: 0,
+        explain: "Distinguishing one ousia (what God is) and three hypostases (Father, Son, Holy Spirit) guarded both monotheism and the real distinction of the Persons."
+      }
+    ];
+
+    // Tabs
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.tab;
+        document.querySelectorAll('.tab-btn').forEach(b => {
+          b.className = 'tab-btn px-4 py-2 rounded-lg text-sm font-semibold bg-stone-200 text-stone-700 hover:bg-stone-300';
+        });
+        btn.className = 'tab-btn px-4 py-2 rounded-lg text-sm font-semibold bg-amber-700 text-white';
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+        document.getElementById('panel-' + target).classList.remove('hidden');
+      });
+    });
+
+    // Flashcards
+    let cardIdx = 0;
+    const flashcardEl = document.getElementById('flashcard');
+    function renderCard() {
+      flashcardEl.classList.remove('flipped');
+      document.getElementById('card-term').textContent = flashcards[cardIdx].term;
+      document.getElementById('card-def').textContent = flashcards[cardIdx].def;
+      document.getElementById('card-counter').textContent = `Card ${cardIdx + 1} of ${flashcards.length}`;
+    }
+    flashcardEl.addEventListener('click', () => flashcardEl.classList.toggle('flipped'));
+    flashcardEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flashcardEl.classList.toggle('flipped'); }
+    });
+    document.getElementById('flip-card').addEventListener('click', () => flashcardEl.classList.toggle('flipped'));
+    document.getElementById('prev-card').addEventListener('click', () => { cardIdx = (cardIdx - 1 + flashcards.length) % flashcards.length; renderCard(); });
+    document.getElementById('next-card').addEventListener('click', () => { cardIdx = (cardIdx + 1) % flashcards.length; renderCard(); });
+    renderCard();
+
+    // Timeline
+    let tlIdx = 0;
+    const tlBtns = document.getElementById('timeline-buttons');
+    function renderTimeline() {
+      tlBtns.innerHTML = '';
+      timeline.forEach((item, i) => {
+        const b = document.createElement('button');
+        b.textContent = item.year;
+        b.className = i === tlIdx
+          ? 'px-3 py-2 rounded-lg text-xs font-bold bg-amber-700 text-white'
+          : 'px-3 py-2 rounded-lg text-xs font-semibold bg-stone-200 text-stone-700 hover:bg-stone-300';
+        b.addEventListener('click', () => { tlIdx = i; renderTimeline(); });
+        tlBtns.appendChild(b);
+      });
+      document.getElementById('tl-year').textContent = timeline[tlIdx].year;
+      document.getElementById('tl-title').textContent = timeline[tlIdx].title;
+      document.getElementById('tl-body').textContent = timeline[tlIdx].body;
+    }
+    renderTimeline();
+
+    // Quiz
+    let qIdx = 0, score = 0, answered = false;
+    function renderQuiz() {
+      answered = false;
+      const item = quiz[qIdx];
+      document.getElementById('quiz-progress').textContent = `Question ${qIdx + 1} of ${quiz.length}`;
+      document.getElementById('quiz-score').textContent = `Score: ${score} / ${quiz.length}`;
+      document.getElementById('quiz-question').textContent = item.q;
+      const optsEl = document.getElementById('quiz-options');
+      optsEl.innerHTML = '';
+      const fb = document.getElementById('quiz-feedback');
+      fb.classList.add('hidden');
+      document.getElementById('quiz-next').classList.add('hidden');
+      document.getElementById('quiz-restart').classList.add('hidden');
+
+      item.options.forEach((opt, i) => {
+        const b = document.createElement('button');
+        b.textContent = opt;
+        b.className = 'w-full text-left px-4 py-3 rounded-xl border border-stone-200 hover:bg-stone-50 text-sm font-medium transition';
+        b.addEventListener('click', () => {
+          if (answered) return;
+          answered = true;
+          const correct = i === item.answer;
+          if (correct) score++;
+          document.getElementById('quiz-score').textContent = `Score: ${score} / ${quiz.length}`;
+          Array.from(optsEl.children).forEach((child, idx) => {
+            if (idx === item.answer) child.classList.add('bg-emerald-50', 'border-emerald-500', 'text-emerald-900');
+            else if (idx === i) child.classList.add('bg-rose-50', 'border-rose-400', 'text-rose-900');
+          });
+          fb.textContent = (correct ? 'Correct! ' : 'Not quite. ') + item.explain;
+          fb.className = correct
+            ? 'rounded-xl p-3 text-sm bg-emerald-50 text-emerald-900 border border-emerald-200'
+            : 'rounded-xl p-3 text-sm bg-rose-50 text-rose-900 border border-rose-200';
+          if (qIdx < quiz.length - 1) document.getElementById('quiz-next').classList.remove('hidden');
+          else document.getElementById('quiz-restart').classList.remove('hidden');
+        });
+        optsEl.appendChild(b);
+      });
+    }
+    document.getElementById('quiz-next').addEventListener('click', () => { qIdx++; renderQuiz(); });
+    document.getElementById('quiz-restart').addEventListener('click', () => { qIdx = 0; score = 0; renderQuiz(); });
+    renderQuiz();
+  </script>
+</div>
+<p class="max-w-3xl mx-auto px-4 pb-8 text-xs text-stone-500">Made with Gemini (Gemini Daily, Nov 29, 2026) and republished for the Daycrest Gazette. Content checked against Britannica and New Advent.</p>
