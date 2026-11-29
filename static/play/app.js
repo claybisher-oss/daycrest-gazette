@@ -38,6 +38,9 @@ window.addEventListener('online', flushOutbox);
 
 /* ---------------- daily data ---------------- */
 let DAY = null;
+const XWS = () => !DAY ? [] : (DAY.crosswords && DAY.crosswords.length ? DAY.crosswords : (DAY.crossword ? [{ id: 'daycrest', name: 'The Daycrest Crossword', ...DAY.crossword }] : []));
+const xwKey = (id) => 'xw-' + (DAY ? DAY.date : today()) + (id && id !== 'daycrest' ? '-' + id : '');
+const REVEAL = () => (DAY && DAY.reveal_hour) || 22;
 async function loadDay() {
   const d = today();
   for (const u of [`data/${d}.json`, 'data/latest.json']) {
@@ -107,12 +110,12 @@ async function home() {
   keyHandler = null; setTitle('Daycrest Play'); view.innerHTML = '';
   if (!me()) return setup();
   await loadDay();
-  const d = today(); const xs = LS.get('xw-' + d, {}); const ws = LS.get('wd-' + d, {});
+  const d = today(); const ws = LS.get('wd-' + d, {});
   let words = null; try { if (CONFIG.backend) words = (await api('state')); } catch (e) {}
   const g = words && words.game; const myTurn = g && !g.over && g.turn === me().id;
   view.append(h('div', { class: 'small muted' }, new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }), ' · playing as ', h('b', {}, me().name)),
-    h('div', { class: 'card game', onclick: () => go('crossword') }, h('div', { class: 'em' }, '✏️'), h('div', { class: 'meta' }, h('b', {}, 'The Daycrest Crossword'), h('div', { class: 'small muted' }, DAY ? (DAY.crossword.title || 'Fun but hard') : 'Today\'s puzzle isn\'t posted yet')),
-      xs.solved ? h('span', { class: 'pill go' }, 'Solved') : null),
+    ...(XWS().length ? XWS().map(x => { const xs2 = LS.get(xwKey(x.id), {}); return h('div', { class: 'card game', onclick: () => go('crossword-' + x.id) }, h('div', { class: 'em' }, x.id === 'mini' ? '🔲' : (x.id === 'classic' ? '📰' : '✏️')), h('div', { class: 'meta' }, h('b', {}, x.name || 'Crossword'), h('div', { class: 'small muted' }, x.title || '')), xs2.solved ? h('span', { class: 'pill go' }, xs2.revealed ? 'Revealed' : 'Solved') : null); })
+      : [h('div', { class: 'card game' }, h('div', { class: 'em' }, '✏️'), h('div', { class: 'meta' }, h('b', {}, 'Crosswords'), h('div', { class: 'small muted' }, 'Today\'s puzzles aren\'t posted yet')))]),
     h('div', { class: 'card game', onclick: () => go('wordle') }, h('div', { class: 'em' }, '🟩'), h('div', { class: 'meta' }, h('b', {}, 'Daycrest Wordle'), h('div', { class: 'small muted' }, 'Six tries, five letters')),
       ws.done ? h('span', { class: 'pill go' }, ws.won ? `${ws.rows.length}/6` : 'X/6') : null),
     h('div', { class: 'card game', onclick: () => go('words') }, h('div', { class: 'em' }, '🔤'), h('div', { class: 'meta' }, h('b', {}, 'Daycrest Words'), h('div', { class: 'small muted' }, g ? (g.over ? 'Game over · start a new one' : (myTurn ? 'Your turn!' : `Waiting on ${nameOf(g.turn)}`)) : (CONFIG.backend ? 'Start a game' : 'Needs the family backend'))),
@@ -129,10 +132,11 @@ async function home() {
 }
 
 /* ---------------- CROSSWORD ---------------- */
-function crossword() {
-  setTitle('Crossword'); view.innerHTML = '';
-  if (!DAY || !DAY.crossword) { view.append(h('div', { class: 'card' }, 'Today\'s crossword isn\'t posted yet. It goes up with the morning pages.')); return; }
-  const X = DAY.crossword, R = X.R, C = X.C, S = dec(X.s), key = 'xw-' + DAY.date;
+function crossword(id) {
+  view.innerHTML = '';
+  const all = XWS(); const X = all.find(x => x.id === id) || all[0];
+  if (!X) { view.append(h('div', { class: 'card' }, 'Today\'s crossword isn\'t posted yet. It goes up with the morning pages.')); return; }
+  const R = X.R, C = X.C, S = dec(X.s), key = xwKey(X.id); setTitle(X.name || 'Crossword');
   const st = LS.get(key, { fill: {}, t0: Date.now(), solved: false, votes: {} }); if (!st.t0) st.t0 = Date.now();
   const open = (r, c) => r >= 0 && c >= 0 && r < R && c < C && S[r * C + c] !== '.';
   const sol = (r, c) => S[r * C + c];
@@ -141,8 +145,9 @@ function crossword() {
   const numAt = (r, c) => X.n[r + ',' + c];
   const clueOf = (w, d) => { const n = numAt(w[0][0], w[0][1]); const x = X.cl[d].find(q => q[0] == n); return { n, d, t: x ? x[1] : '', L: w.length }; };
   const allWords = []; ['A', 'D'].forEach(d => X.cl[d].forEach(([n]) => { const k = Object.keys(X.n).find(k => X.n[k] == n); if (!k) return; const [r, c] = k.split(',').map(Number); const w = wordAt(r, c, d); if (w) allWords.push({ d, n, w }); }));
-  const cell = Math.max(16, Math.floor(Math.min(Math.min(window.innerWidth - 28, 520) / C, (window.innerHeight - 340) / R)));
-  const grid = h('div', { class: 'xw', style: `grid-template-columns:repeat(${C},${cell}px);grid-auto-rows:${cell}px;font-size:${Math.round(cell * .55)}px` });
+  const cell = Math.min(64, Math.max(16, Math.floor(Math.min(Math.min(window.innerWidth - 28, 520) / C, (window.innerHeight - 340) / R))));
+  const dense = [...S].filter(ch => ch !== '.').length / (R * C) > 0.6;
+  const grid = h('div', { class: 'xw' + (dense ? ' dense' : ''), style: `grid-template-columns:repeat(${C},${cell}px);grid-auto-rows:${cell}px;font-size:${Math.round(cell * .55)}px` });
   const els = [];
   for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
     const e = h('div', { class: 'c' + (open(r, c) ? '' : ' b') }); if (open(r, c)) { const n = numAt(r, c); if (n) e.append(h('span', { class: 'n' }, n)); e.append(h('span', { class: 'v' }, st.fill[r + ',' + c] || ''));
@@ -154,7 +159,7 @@ function crossword() {
   const tools = h('div', { class: 'row', style: 'justify-content:center;margin:6px 0' }, h('button', { class: 'btn', onclick: check }, 'Check'), h('span', { class: 'small muted', id: 'xwTime' }, ''),
     h('button', { class: 'btn', id: 'xwRev', onclick: reveal }, 'Reveal'));
   ['A', 'D'].forEach(d => { list.append(h('h3', {}, d === 'A' ? 'Across' : 'Down')); X.cl[d].forEach(([n, t, L]) => {
-    const vid = n + d; const vb = (v, lab) => h('button', { class: (st.votes[vid] === v ? 'on' : ''), onclick: (e) => { st.votes[vid] = v; LS.set(key, st); e.target.parentNode.querySelectorAll('button').forEach(b => b.classList.remove('on')); e.target.classList.add('on'); logEvent('vote', { game: 'crossword', clue: vid, text: t, answer: answerOf(d, n), vote: v }); } }, lab);
+    const vid = n + d; const vb = (v, lab) => h('button', { class: (st.votes[vid] === v ? 'on' : ''), onclick: (e) => { st.votes[vid] = v; LS.set(key, st); e.target.parentNode.querySelectorAll('button').forEach(b => b.classList.remove('on')); e.target.classList.add('on'); logEvent('vote', { game: 'crossword', id: X.id, clue: vid, text: t, answer: answerOf(d, n), vote: v }); } }, lab);
     list.append(h('div', { class: 'cl', id: 'cl' + vid }, h('div', { class: 'tx', onclick: () => { const w = allWords.find(x => x.d === d && x.n == n); if (w) { dir = d; pos = w.w[0]; paint(); window.scrollTo({ top: 0, behavior: 'smooth' }); } } }, `${n}. ${t} (${L})`),
       h('div', { class: 'vote' }, vb('up', '👍'), vb('down', '👎'), vb('hard', '🤯'))));
   }); });
@@ -183,13 +188,13 @@ function crossword() {
     const full = allWords.every(({ w }) => w.every(([r, c]) => v(r, c)));
     if (full) { const ok = allWords.every(({ w }) => w.every(([r, c]) => v(r, c) === sol(r, c)));
       if (ok && !st.solved) { st.solved = true; st.secs = Math.round((Date.now() - st.t0) / 1000); LS.set(key, st); view.classList.add('solved'); const tm = fmt(st.secs);
-        logEvent('solved', { game: 'crossword', secs: st.secs, time: tm }); toast(`Solved in ${tm}! Vote on clues below (👍 👎 🤯).`, 4000); setTimeout(() => rateGame('crossword', { secs: st.secs }), 1200); }
+        logEvent('solved', { game: 'crossword', id: X.id, name: X.name, secs: st.secs, time: tm }); toast(`Solved in ${tm}! Vote on clues below (👍 👎 🤯).`, 4000); setTimeout(() => rateGame(X.name || 'crossword', { id: X.id, secs: st.secs }), 1200); }
       else if (!ok) toast('Grid is full, but something is off. Try Check.'); }
   }
   function check() { let bad = 0; for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) if (open(r, c) && v(r, c)) { const good = v(r, c) === sol(r, c); els[r * C + c].classList.add(good ? 'good' : 'bad'); if (!good) bad++; }
-    logEvent('check', { game: 'crossword', bad }); setTimeout(() => els.forEach(e => e.classList.remove('good', 'bad')), 2200); toast(bad ? `${bad} letter${bad > 1 ? 's' : ''} to fix` : 'All filled letters are right'); }
-  const unlocked = () => { const t = new Date(DAY.date + 'T00:00:00'); t.setHours(DAY.reveal_hour || 20); return new Date() >= t; };
-  function reveal() { if (!unlocked()) { toast(`Answers unlock at ${(DAY.reveal_hour || 20) % 12 || 12} PM`); return; } for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) if (open(r, c)) set(r, c, sol(r, c)); logEvent('reveal', { game: 'crossword' }); st.solved = true; st.revealed = true; LS.set(key, st); view.classList.add('solved'); paint(); }
+    logEvent('check', { game: 'crossword', id: X.id, bad }); setTimeout(() => els.forEach(e => e.classList.remove('good', 'bad')), 2200); toast(bad ? `${bad} letter${bad > 1 ? 's' : ''} to fix` : 'All filled letters are right'); }
+  const unlocked = () => { const t = new Date(DAY.date + 'T00:00:00'); t.setHours(REVEAL()); return new Date() >= t; };
+  function reveal() { if (!unlocked()) { toast(`Answers unlock at ${REVEAL() % 12 || 12} PM`); return; } for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) if (open(r, c)) set(r, c, sol(r, c)); logEvent('reveal', { game: 'crossword', id: X.id }); st.solved = true; st.revealed = true; LS.set(key, st); view.classList.add('solved'); paint(); }
   $('#xwRev').disabled = !unlocked();
   const tick = () => { const s = st.solved ? (st.secs || 0) : Math.round((Date.now() - st.t0) / 1000); const el = $('#xwTime'); if (el) el.textContent = fmt(s); };
   clearInterval(crossword._t); crossword._t = setInterval(tick, 1000); tick();
@@ -386,7 +391,8 @@ function settings() {
 
 /* ---------------- router ---------------- */
 const routes = { home, crossword, wordle, words, settings };
-async function go(name) { $('#sheet').hidden = true; clearInterval(crossword._t); if (location.hash.slice(1) !== name) history.replaceState(null, '', '#' + name); if (!DAY) await loadDay(); (routes[name] || home)(); window.scrollTo(0, 0); }
+async function go(name) { $('#sheet').hidden = true; clearInterval(crossword._t); if (location.hash.slice(1) !== name) history.replaceState(null, '', '#' + name); if (!DAY) await loadDay();
+  if (name.startsWith('crossword')) crossword(name.split('-')[1]); else (routes[name] || home)(); window.scrollTo(0, 0); }
 $('#btnHome').onclick = () => go('home'); $('#btnSettings').onclick = () => go('settings');
 window.addEventListener('hashchange', () => go(location.hash.slice(1) || 'home'));
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(saveSWConfig).catch(() => {});

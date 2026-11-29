@@ -83,3 +83,4 @@ label{display:block;margin:10px 0 4px;font-weight:600}
 .rack .tl{font-size:min(6vw,24px);cursor:pointer}.rack .tl.sel{transform:translateY(-6px);outline:3px solid var(--brand)}
 .log{font-size:14px;max-height:160px;overflow:auto}
 .hint{font-size:14px;color:var(--muted);text-align:center;min-height:20px}
+.xw.dense .c.b{background:var(--ink);border-color:var(--ink)}
