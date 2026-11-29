@@ -1,5 +1,5 @@
 /* Daycrest Play service worker: offline shell + push notifications (payload-less pushes; the message is fetched from the backend). */
-const V = 'dcp-v1';
+const V = 'dcp-v2';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'config.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'words.txt'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V && k !== 'dcp-cfg').map(k => caches.delete(k)))).then(() => self.clients.claim())); });
