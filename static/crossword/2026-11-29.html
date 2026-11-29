@@ -1,0 +1,62 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Daycrest Crossword · 2026-11-29</title>
+<style>
+:root{--ink:#1d1d1f;--paper:#fbfaf7;--line:#1d1d1f;--hl:#ffe9a8;--word:#e8f0ff;--ok:#2e7d32;--bad:#c62828;--muted:#666}
+@media (prefers-color-scheme:dark){:root{--ink:#eee;--paper:#16171a;--line:#ddd;--hl:#6b5a1e;--word:#22324d;--muted:#aaa}}
+*{box-sizing:border-box} body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.4 Georgia,serif}
+main{max-width:980px;margin:0 auto;padding:16px} h1{margin:.2em 0 0;font-size:1.7rem} .sub{color:var(--muted);font:14px system-ui,sans-serif}
+.wrap{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start;margin-top:12px}
+.grid{display:grid;gap:0;border:2px solid var(--line);width:max-content;max-width:100%;touch-action:manipulation}
+.cell{position:relative;width:min(9vw,34px);height:min(9vw,34px);border:1px solid var(--line);background:var(--paper)}
+.cell.blk{background:transparent;border-color:transparent} .cell .n{position:absolute;left:2px;top:0;font:600 9px system-ui}
+.cell input{width:100%;height:100%;border:0;background:transparent;text-align:center;font:700 min(5vw,19px) system-ui;color:var(--ink);text-transform:uppercase;padding-top:6px;caret-color:transparent}
+.cell.word{background:var(--word)} .cell.cur{background:var(--hl)} .cell.bad input{color:var(--bad)} .cell.ok input{color:var(--ok)}
+.clues{flex:1;min-width:260px;font:15px/1.45 system-ui,sans-serif} .clues h2{font:700 13px system-ui;letter-spacing:.1em;text-transform:uppercase;margin:10px 0 4px}
+.clues div{padding:2px 6px;border-radius:4px;cursor:pointer} .clues div.on{background:var(--hl)} .clues div.done{color:var(--muted);text-decoration:line-through}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0;font:14px system-ui} button{font:600 14px system-ui;padding:8px 12px;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:6px;cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed} #msg{font:14px system-ui;color:var(--muted);min-height:1.4em} #cur{font:600 15px system-ui;margin:6px 0}
+</style></head><body><main>
+<h1>The Daycrest Crossword</h1><div class="sub">2026-11-29 · fun but hard · answers unlock at 8 PM </div>
+<div class="bar"><button id="chk">Check letters</button><button id="clr">Clear</button><button id="rev">Reveal answers</button><span id="tm">0:00</span></div>
+<div id="cur"></div><div id="msg"></div>
+<div class="wrap"><div id="g" class="grid"></div><div class="clues"><h2>Across</h2><div id="ca"></div><h2>Down</h2><div id="cd"></div></div></div>
+</main><script>
+const D={"R": 17, "C": 16, "s": "Li4uLi5ULlMuLi5IQ1RBVy4uLi4uQy5VLi4uUC4uLi4uLi4uLkUuTi4uLkUuLi4uLi5URlVMLkkuLi5MLi4uLi4uLi4uTEFOSURSQUMuUy4uLi4uLk8uUi4uLi4uLlUuLi4uLi5DLlUuLi4uLi5JLi4uLi4uLi5ULi4uUy4uUi4uLi5OT0lUQUlDTlVOTkEuLi4uLi4uLlMuLi5JLi4uLi4uLlIuLi4uLi4uUy5FLlNFU1NFSi5ERU5JTUFYRU5VLi4uVC4uLi4uLi5OLlIuTy4uLlQuLi4uLi4uQS5ULkIuLlNPSVNVT09NT0guRy5CLi4uUC4uLi4uLi5ULkkuSS4uLi4uWUdPTE9QQS5GLkc=", "n": {"0,0": 1, "0,2": 2, "0,4": 3, "1,12": 4, "2,4": 5, "5,0": 6, "5,11": 7, "7,8": 8, "8,1": 9, "10,10": 10, "12,3": 11, "12,4": 12, "13,10": 13, "16,0": 14}, "cl": {"A": [[3, "Plato's dialogue that's anything but sorry", 7], [5, "Nicaea's one-word reply to Arius: \"of one ___\"", 10], [6, "Kind of life Socrates said is not worth living", 10], [7, "Root of an Advent tree that grows one ornament a day", 5], [9, "Gabriel's errand, as Fra Angelico painted it at Cortona", 12], [11, "Red seed-cracker, or a prince of the church", 8], [13, "German 'air' a chess player gives a boxed king", 4], [14, "The Gospel's last word today, and an Advent order", 5]], "D": [[1, "More than half lit, and shrinking tonight", 7], [2, "Its tender branch says summer is nigh (Mark 13)", 7], [3, "Alexandrian exiled five times for 5-Across, more or less", 10], [4, "\"We are the clay, and thou our ___\" (Isa 64:8)", 6], [8, "Toulouse bishop remembered today, dragged by a bull in 257", 10], [9, "He said \"there was a time when he was not\"", 5], [10, "Short Advent prayer, or what an usher does", 7], [12, "Silent letter that opens the Hebrew alphabet", 5]]}, "date": "2026-11-29", "rh": 20};const S=atob(D.s).split('').reverse().join('');const R=D.R,C=D.C;const key='dxw-'+D.date;
+const g=document.getElementById('g');g.style.gridTemplateColumns=`repeat(${C},auto)`;
+const cells=[];let dir='A',pos=null;let saved={};try{saved=JSON.parse(localStorage.getItem(key)||'{}')}catch(e){}
+function sol(r,c){return S[r*C+c]}function open(r,c){return r>=0&&c>=0&&r<R&&c<C&&sol(r,c)!=='.'}
+for(let r=0;r<R;r++)for(let c=0;c<C;c++){const d=document.createElement('div');d.className='cell'+(open(r,c)?'':' blk');
+ if(open(r,c)){const n=D.n[r+','+c];if(n){const s=document.createElement('span');s.className='n';s.textContent=n;d.appendChild(s)}
+  const i=document.createElement('input');i.maxLength=1;i.autocomplete='off';i.setAttribute('aria-label',`row ${r+1} column ${c+1}`);i.value=saved[r+','+c]||'';
+  i.addEventListener('focus',()=>{if(pos&&pos[0]===r&&pos[1]===c)return;pos=[r,c];if(!wordAt(r,c,dir))dir=dir==='A'?'D':'A';paint()});
+  i.addEventListener('click',()=>{if(pos&&pos[0]===r&&pos[1]===c&&wordAt(r,c,dir==='A'?'D':'A')){dir=dir==='A'?'D':'A';paint()}});
+  i.addEventListener('keydown',e=>key_(e,r,c));i.addEventListener('input',e=>{i.value=i.value.replace(/[^a-z]/ig,'').slice(-1).toUpperCase();store();if(i.value)step(1)});
+  d.appendChild(i)}g.appendChild(d);cells.push(d)}
+function inp(r,c){return cells[r*C+c].querySelector('input')}
+function wordAt(r,c,d){const[dr,dc]=d==='A'?[0,1]:[1,0];if(!(open(r-dr,c-dc)||open(r+dr,c+dc)))return null;while(open(r-dr,c-dc)){r-=dr;c-=dc}const out=[];let rr=r,cc=c;while(open(rr,cc)){out.push([rr,cc]);rr+=dr;cc+=dc}return out}
+function clueFor(w,d){const n=D.n[w[0][0]+','+w[0][1]];const x=D.cl[d].find(q=>q[0]==n);return x?[n,x[1],x[2]]:[n,'',w.length]}
+function paint(){cells.forEach(x=>x.classList.remove('cur','word'));document.querySelectorAll('.clues div').forEach(x=>x.classList.remove('on'));if(!pos)return;
+ const w=wordAt(pos[0],pos[1],dir);if(w){w.forEach(([r,c])=>cells[r*C+c].classList.add('word'));const[n,t,L]=clueFor(w,dir);document.getElementById('cur').textContent=`${n} ${dir==='A'?'Across':'Down'} · ${t} (${L})`;const el=document.getElementById(dir+n);if(el)el.classList.add('on')}
+ cells[pos[0]*C+pos[1]].classList.add('cur')}
+function step(k){const[dr,dc]=dir==='A'?[0,1]:[1,0];const r=pos[0]+dr*k,c=pos[1]+dc*k;if(open(r,c))inp(r,c).focus()}
+function key_(e,r,c){const m={ArrowRight:[0,1,'A'],ArrowLeft:[0,-1,'A'],ArrowDown:[1,0,'D'],ArrowUp:[-1,0,'D']}[e.key];
+ if(m){e.preventDefault();if(dir!==m[2]&&wordAt(r,c,m[2])){dir=m[2];paint();return}let rr=r+m[0],cc=c+m[1];while(rr>=0&&cc>=0&&rr<R&&cc<C){if(open(rr,cc)){inp(rr,cc).focus();return}rr+=m[0];cc+=m[1]}return}
+ if(e.key==='Backspace'&&!inp(r,c).value){e.preventDefault();step(-1);const p=inp(pos[0],pos[1]);p.value='';store()}
+ if(e.key===' '||e.key==='Tab'){e.preventDefault();if(wordAt(r,c,dir==='A'?'D':'A')){dir=dir==='A'?'D':'A';paint()}}}
+function store(){const o={};for(let r=0;r<R;r++)for(let c=0;c<C;c++)if(open(r,c)&&inp(r,c).value)o[r+','+c]=inp(r,c).value;try{localStorage.setItem(key,JSON.stringify(o))}catch(e){}doneMarks();
+ let full=true,right=true;for(let r=0;r<R;r++)for(let c=0;c<C;c++)if(open(r,c)){const v=inp(r,c).value;if(!v)full=false;else if(v!==sol(r,c))right=false}
+ if(full)document.getElementById('msg').textContent=right?`Solved in ${document.getElementById('tm').textContent}. Nicely done.`:'Grid is full, but something is off. Try Check letters.'}
+function doneMarks(){['A','D'].forEach(d=>D.cl[d].forEach(([n])=>{const el=document.getElementById(d+n);if(!el)return;const st=Object.entries(D.n).find(([k,v])=>v==n);if(!st)return;const[r,c]=st[0].split(',').map(Number);const w=wordAt(r,c,d);el.classList.toggle('done',!!w&&w.every(([a,b])=>inp(a,b).value))}))}
+['A','D'].forEach(d=>{const box=document.getElementById(d==='A'?'ca':'cd');D.cl[d].forEach(([n,t,L])=>{const el=document.createElement('div');el.id=d+n;el.textContent=`${n}. ${t} (${L})`;
+ el.onclick=()=>{const st=Object.entries(D.n).find(([k,v])=>v==n);if(!st)return;const[r,c]=st[0].split(',').map(Number);dir=d;pos=null;inp(r,c).focus()};box.appendChild(el)})});
+document.getElementById('chk').onclick=()=>{let bad=0;for(let r=0;r<R;r++)for(let c=0;c<C;c++)if(open(r,c)){const v=inp(r,c).value,x=cells[r*C+c];x.classList.remove('ok','bad');if(v){if(v===sol(r,c))x.classList.add('ok');else{x.classList.add('bad');bad++}}}
+ document.getElementById('msg').textContent=bad?`${bad} letter${bad>1?'s':''} to fix.`:'Every filled letter is right.';setTimeout(()=>cells.forEach(x=>x.classList.remove('ok','bad')),2500)};
+document.getElementById('clr').onclick=()=>{if(!confirmClear())return;for(let r=0;r<R;r++)for(let c=0;c<C;c++)if(open(r,c))inp(r,c).value='';store()};
+function confirmClear(){const b=document.getElementById('clr');if(b.dataset.arm){delete b.dataset.arm;b.textContent='Clear';return true}b.dataset.arm=1;b.textContent='Tap again to clear';setTimeout(()=>{delete b.dataset.arm;b.textContent='Clear'},2500);return false}
+const rev=document.getElementById('rev');function unlocked(){const now=new Date();const t=new Date(D.date+'T00:00:00');t.setHours(D.rh);return now>=t}
+function setRev(){rev.disabled=!unlocked();rev.title=rev.disabled?`Unlocks at ${D.rh%12||12} PM`:''}setRev();setInterval(setRev,60000);
+rev.onclick=()=>{if(!unlocked())return;for(let r=0;r<R;r++)for(let c=0;c<C;c++)if(open(r,c))inp(r,c).value=sol(r,c);store()};
+let t0=Date.now();try{t0=+localStorage.getItem(key+'-t')||Date.now();localStorage.setItem(key+'-t',t0)}catch(e){}
+setInterval(()=>{const s=Math.floor((Date.now()-t0)/1000);document.getElementById('tm').textContent=`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`},1000);doneMarks();
+</script></body></html>
