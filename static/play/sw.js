@@ -1,6 +1,6 @@
 /* Daycrest Play service worker: offline shell + push notifications (payload-less pushes; the message is fetched from the backend). */
-const V = 'dcp-v5';
-const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'config.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'words.txt'];
+const V = 'dcp-v6';
+const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'config.js', 'chess-engine.js', 'chess-pieces.js', 'chess-worker.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'words.txt'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V && k !== 'dcp-cfg').map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
@@ -22,7 +22,7 @@ self.addEventListener('push', e => {
   e.waitUntil((async () => {
     let msg = { title: 'Daycrest Play', body: 'Today\'s puzzles are ready.', url: './' };
     try { if (e.data) { const j = e.data.json(); msg = { ...msg, ...j }; } } catch (x) {}
-    if (!e.data) { try { const c = await cfg(); if (c.backend) { const r = await fetch(c.backend, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ a: 'inbox', code: c.code, p: c.p }) }); const j = await r.json(); if (j && j.body) msg = { ...msg, ...j }; } } catch (x) {} }
+    if (!e.data) { try { const c = await cfg(); if (c.backend) { const r = await fetch(c.backend, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(c.t ? { a: 'inbox', t: c.t } : { a: 'inbox', code: c.code, p: c.p }) }); const j = await r.json(); if (j && j.body) msg = { ...msg, ...j }; } } catch (x) {} }
     await self.registration.showNotification(msg.title, { body: msg.body, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: msg.tag || 'dcp', data: { url: msg.url || './' } });
   })());
 });

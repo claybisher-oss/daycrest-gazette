@@ -34,7 +34,12 @@ const ICONS = {
   zoom: `<svg ${SV}><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5M8 10.5h5M10.5 8v5"/></svg>`,
   bksp: `<svg ${SV}><path d="M9 5h11v14H9l-6-7z"/><path d="M12.5 9.5l5 5M17.5 9.5l-5 5"/></svg>`,
   share: `<svg ${SV}><path d="M12 15V3.5M7.5 8 12 3.5 16.5 8"/><path d="M5 12v7a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-7"/></svg>`,
-  moon: `<svg ${SV}><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>`
+  moon: `<svg ${SV}><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>`,
+  mail: `<svg ${SV}><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 7 8.5-7"/></svg>`,
+  knight: `<svg ${SV} stroke-width="1.7"><path d="M7 20h11M8 20c0-3 1.5-4.5 3.5-6.5-1.5.3-3 .2-4.2-.8L5.5 11 9 6.5V4l2 1.5c4 0 7 3 7 8.5V20" fill="currentColor" fill-opacity=".18"/><circle cx="11" cy="8.5" r=".6" fill="currentColor"/></svg>`,
+  users: `<svg ${SV}><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-3.5 3.2-5.5 6.5-5.5s6 2 6.5 5.5"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 14.6c2.7.2 4.6 2 5 5"/></svg>`,
+  cpu: `<svg ${SV}><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx=".5" fill="currentColor" stroke="none" opacity=".5"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/></svg>`,
+  flip: `<svg ${SV}><path d="M7 4v16M7 4 4 7M7 4l3 3M17 20V4M17 20l-3-3M17 20l3-3"/></svg>`
 };
 const icon = (name, cls) => { const t = document.createElement('template'); t.innerHTML = ICONS[name] || ''; const s = t.content.firstChild; if (s && cls) s.setAttribute('class', cls); return s; };
 
@@ -42,9 +47,9 @@ const icon = (name, cls) => { const t = document.createElement('template'); t.in
 function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), ms); }
 function setTitle(s) { $('#ttl').textContent = s; document.title = s === 'Daycrest Play' ? s : `${s} · Daycrest Play`; }
 let navTok = 0;
-function screen(title, isHome = false) {   // start a fresh screen with a gentle entrance
-  setTitle(title); view.innerHTML = ''; view.classList.remove('enter'); void view.offsetWidth; view.classList.add('enter');
-  const b = $('#btnHome'); b.replaceChildren(icon(isHome ? 'crest' : 'back')); b.setAttribute('aria-label', isHome ? 'Daycrest Play home' : 'Back to today\'s puzzles');
+function screen(title, isHome = false, back = 'home') {   // start a fresh screen with a gentle entrance
+  setTitle(title); view.innerHTML = ''; view.classList.remove('enter'); void view.offsetWidth; view.classList.add('enter'); clearInterval(words._poll); clearInterval(chessGame._poll);
+  screen.back = back; const b = $('#btnHome'); b.replaceChildren(icon(isHome ? 'crest' : 'back')); b.setAttribute('aria-label', isHome ? 'Daycrest Play home' : back === 'home' ? 'Back to today\'s puzzles' : 'Back');
   document.body.classList.remove('haskb'); return ++navTok;
 }
 function openSheet(label, ...kids) {
@@ -66,22 +71,33 @@ const initials = n => String(n || '?').trim().slice(0, 1).toUpperCase();
 const longDate = iso => new Date(iso + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
 
 /* ---------------- identity + backend ---------------- */
-const me = () => LS.get('me', null);            // {id, name}
-const fam = () => LS.get('family', null);       // {code, players:[{id,name}], vapid}
-const other = () => { const f = fam(), m = me(); return f && m ? f.players.find(p => p.id !== m.id) : null; };
-const nameOf = id => (fam()?.players.find(p => p.id === id)?.name) || id;
+/* A device is signed in with an emailed code (session = {t, me}), or, on phones set up before the family
+   version, connected with the family code (family = {code, players, vapid} plus me = {id, name}). */
+const sess = () => LS.get('session', null);
+const me = () => sess()?.me || LS.get('me', null);            // {id, name}
+const fam = () => LS.get('family', null);
+const players = () => LS.get('players', null) || fam()?.players || [];
+const linked = () => !!(CONFIG.backend && me() && me().id !== 'solo' && (sess() || fam()));
+const nameOf = id => id === 'ai' ? 'Computer' : (players().find(p => p.id === id)?.name) || 'Someone';
+const AVC = 6;   // avatar colours: the same person gets the same colour everywhere
+const avClass = id => { let n = 0; for (const ch of String(id || '')) n = (n * 31 + ch.charCodeAt(0)) >>> 0; return 'av c' + (id === 'p1' ? 0 : id === 'p2' ? 1 : n % AVC); };
+const avatar = (id, name) => h('div', { class: avClass(id), 'aria-hidden': 'true' }, initials(name || nameOf(id)));
 async function api(a, body = {}) {
   if (!CONFIG.backend) throw new Error('nobackend');
-  const f = fam(); const payload = { a, code: f ? f.code : body.code, p: me()?.id, ...body };
-  const r = await fetch(CONFIG.backend, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) });
-  const j = await r.json(); if (j.error) throw new Error(j.error); return j;
+  const s = sess(), f = fam();
+  const auth = s ? { t: s.t } : { code: f ? f.code : undefined, p: me()?.id };
+  const r = await fetch(CONFIG.backend, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ a, ...auth, ...body }) });
+  const j = await r.json();
+  if (j.error === 'signedout' && s) { LS.set('session', null); toast('You\'ve been signed out. Sign in again with your email.', 4000); setTimeout(() => go('home'), 50); }
+  if (j.error) throw new Error(j.error); return j;
 }
+function rememberPlayers(list) { if (Array.isArray(list) && list.length) LS.set('players', list); }
 function logEvent(type, data = {}) {   // fire-and-forget; queued offline
   const ev = { type, date: today(), data, ts: Date.now() };
   const q = LS.get('outbox', []); q.push(ev); LS.set('outbox', q.slice(-200)); flushOutbox();
 }
 async function flushOutbox() {
-  if (!CONFIG.backend || !fam() || !me()) return; const q = LS.get('outbox', []); if (!q.length || flushOutbox.busy) return;
+  if (!linked()) return; const q = LS.get('outbox', []); if (!q.length || flushOutbox.busy) return;
   flushOutbox.busy = true;
   try { await api('events', { events: q }); LS.set('outbox', LS.get('outbox', []).slice(q.length)); } catch (e) {} finally { flushOutbox.busy = false; }
 }
@@ -135,7 +151,7 @@ function rateGame(game, extra = {}) {
   const row = (key, label, opts) => [h('div', { class: 'q sm' }, label),
     h('div', { class: 'chips', role: 'group', 'aria-label': label }, opts.map(o => h('button', { class: 'chip', onclick: (e) => { ans[key] = o; e.currentTarget.parentNode.querySelectorAll('.chip').forEach(c => c.classList.remove('on')); e.currentTarget.classList.add('on'); } }, o)))];
   const note = h('textarea', { rows: 2, id: 'rgNote', placeholder: 'Optional' });
-  openSheet('Rate today\'s ' + game, h('div', { class: 'kick' }, 'How was it?'), h('div', { class: 'q' }, `Rate today's ${game === 'wordle' ? 'Wordle' : game}`),
+  openSheet('Rate today\'s ' + game, h('div', { class: 'kick' }, 'How was it?'), h('div', { class: 'q' }, game === 'chess' ? 'Rate that chess game' : `Rate today's ${game === 'wordle' ? 'Wordle' : game}`),
     ...row('difficulty', 'Difficulty', ['Too easy', 'Just right', 'Too hard']),
     ...row('fun', 'Fun', ['1', '2', '3', '4', '5']),
     h('div', { class: 'q sm' }, 'Anything to change?'), note,
@@ -172,33 +188,41 @@ async function home() {
   view.append(hero, list);
   await loadDay(); if (tok !== navTok) return;
   const d = today(); const ws = DAY && DAY.wordle ? LS.get('wd-' + DAY.date, {}) : LS.get('wd-' + d, {});
-  let words = null; try { if (CONFIG.backend && fam()) words = (await api('state')); } catch (e) {}
+  const st = await fetchState();
   if (tok !== navTok) return;
-  const g = words && words.game; const myTurn = g && !g.over && g.turn === me().id;
   const XI = { daycrest: ['grid', 'green'], classic: ['paper', 'ink'], mini: ['mini', 'blue'] };
   let total = 0, solved = 0;
   const xwCards = XWS().map(x => { const s = LS.get(xwKey(x.id), {}); total++; if (s.solved) solved++; const [ic, tone] = XI[x.id] || ['grid', 'green'];
     return gameCard({ ic, tone, title: x.name || 'Crossword', sub: x.title || '', onclick: () => go('crossword-' + x.id),
       status: s.solved ? h('span', { class: 'pill go' }, icon('check'), s.revealed ? 'Revealed' : (s.secs ? fmt(s.secs) : 'Solved')) : null }); });
   if (DAY && DAY.wordle) { total++; if (ws.done) solved++; }
+  const twoCard = (kind) => { const T = KINDS[kind]; const gs = (st && st.games || []).filter(x => x.kind === kind);
+    const mine = gs.filter(x => !x.over && x.turn === me().id).length, live = gs.filter(x => !x.over).length;
+    const sub = !linked() ? T.pitch : mine ? (mine === 1 ? `Your move against ${nameOf(gs.find(x => !x.over && x.turn === me().id).players.find(p => p !== me().id))}` : `Your move in ${mine} games`)
+      : live ? `${live} game${live > 1 ? 's' : ''} going · waiting on ${live > 1 ? 'the others' : nameOf(gs.find(x => !x.over).turn)}` : T.pitch;
+    return gameCard({ ic: T.icon, tone: T.tone, title: T.title, sub, onclick: () => go(kind), status: mine ? h('span', { class: 'pill turn' }, mine > 1 ? `${mine} turns` : 'Your turn') : null }); };
   list.replaceChildren(h('div', { class: 'sect' }, 'Today\'s puzzles'),
     ...(xwCards.length ? xwCards : [gameCard({ ic: 'grid', tone: 'green', title: 'Crosswords', sub: 'Today\'s puzzles aren\'t posted yet', off: true })]),
     DAY && DAY.wordle ? gameCard({ ic: 'tiles', tone: 'gold', title: 'Daycrest Wordle', sub: DAY.wordle.hint ? `Theme: ${DAY.wordle.hint}` : 'Six tries, five letters', onclick: () => go('wordle'),
       status: ws.done ? h('span', { class: 'pill go' }, ws.won ? `${ws.rows.length}/6` : 'X/6') : null })
       : gameCard({ ic: 'tiles', tone: 'gold', title: 'Daycrest Wordle', sub: 'Today\'s word isn\'t posted yet', off: true }),
-    h('div', { class: 'sect' }, 'Two-player'),
-    gameCard({ ic: 'words', tone: 'wine', title: 'Daycrest Words', sub: g ? (g.over ? 'Game over · start a new one' : (myTurn ? `Your move against ${other()?.name || 'your partner'}` : `Waiting on ${nameOf(g.turn)}`)) : (CONFIG.backend ? 'Start a game' : 'Needs the family connection'),
-      onclick: () => go('words'), status: myTurn ? h('span', { class: 'pill turn' }, 'Your turn') : null }));
+    h('div', { class: 'sect' }, 'Play the family'), twoCard('words'), twoCard('chess'));
   list.removeAttribute('aria-busy');
   if (DAY && DAY.date !== d) list.insertBefore(h('div', { class: 'note' }, icon('info'), `Today's puzzles aren't out yet. Showing the latest set, from ${longDate(DAY.date)}.`), list.children[1]);
   $('.sub', hero).textContent = !total ? 'New puzzles come with the morning pages' : solved === total ? `All ${total} solved. Nicely done.` : `${solved} of ${total} solved`;
-  if (words && words.today && Object.keys(words.today).length) {
-    const t = words.today; const players = fam()?.players || Object.keys(t).map(id => ({ id, name: id }));
-    view.append(h('div', { class: 'sect' }, 'Today on the board'), h('div', { class: 'card' }, h('div', { class: 'board-today' }, players.map((p, i) => { const r = t[p.id] || {};
+  if (fam() && !sess() && linked() && st && st.v2) view.insertBefore(h('div', { class: 'card upgrade' }, h('div', { class: 'row', style: 'flex-wrap:nowrap;align-items:flex-start;gap:12px' }, h('div', { class: 'gi gold', style: 'width:40px;height:40px;border-radius:12px' }, icon('mail')),
+      h('div', {}, h('div', { class: 'q' }, 'Add your email'), h('div', { class: 'small muted' }, `Sign in with your email from now on, so you can play on any phone. Your games and scores stay with you, ${me().name}.`))),
+    h('button', { class: 'btn pri block', style: 'margin-top:12px', onclick: linkEmail }, 'Add my email')), list);
+  if (st && st.today && Object.keys(st.today).length) {
+    const t = st.today; const ps = players().length ? players() : Object.keys(t).map(id => ({ id, name: id }));
+    const order = ps.slice().sort((a, b) => (t[b.id] ? 1 : 0) - (t[a.id] ? 1 : 0));
+    view.append(h('div', { class: 'sect' }, 'Today on the board'), h('div', { class: 'card' }, h('div', { class: 'board-today' }, order.map(p => { const r = t[p.id] || {};
       const bits = [r.crossword ? ['Crossword ', r.crossword] : null, r.wordle ? ['Wordle ', r.wordle] : null].filter(Boolean);
-      return h('div', { class: 'who' }, h('div', { class: 'av' + (i ? ' b' : '') }, initials(p.name)), h('div', { class: 'res' }, h('b', {}, p.name), ' · ',
+      return h('div', { class: 'who' }, avatar(p.id, p.name), h('div', { class: 'res' }, h('b', {}, p.id === me().id ? 'You' : p.name), ' · ',
         bits.length ? bits.map(([k, v], j) => [j ? ' · ' : '', k, h('b', {}, v)]).flat() : 'not yet')); }))));
   }
+  if (linked()) view.append(h('div', { class: 'sect' }, 'Family'), h('button', { class: 'card game', type: 'button', onclick: () => go('family') },
+    h('div', { class: 'faces' }, players().slice(0, 5).map(p => avatar(p.id, p.name))), h('div', { class: 'meta' }, h('b', {}, 'Your family'), h('div', { class: 'small muted' }, players().length > 1 ? `${players().length} players · add someone` : 'Add your family')), icon('chev', 'chev')));
   view.append(h('div', { class: 'sect' }, 'Shape tomorrow'), h('div', { class: 'card' }, h('div', { class: 'q' }, 'Teach the system'), h('div', { class: 'small muted', style: 'margin-top:2px' }, 'Your answers shape tomorrow\'s crossword, Wordle word and questions.'),
     h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { class: 'btn', onclick: () => ask('home') }, 'Answer a question'), h('button', { class: 'btn', onclick: () => ask('home', { id: 'free-' + Date.now(), q: 'Tell the system something you love (a band, show, food, hobby…)', kind: 'text' }) }, 'Tell it something'))));
   if (!LS.get('pushOn', false) && 'Notification' in window) view.append(h('div', { class: 'card' }, h('div', { class: 'row', style: 'flex-wrap:nowrap;align-items:flex-start;gap:12px' }, h('div', { class: 'gi green', style: 'width:40px;height:40px;border-radius:12px' }, icon('bell')),
@@ -381,8 +405,8 @@ function randomPrem() {
 }
 const premOf = g => (g && typeof g.prem === 'string' && g.prem.length === 225) ? [...g.prem].map(ch => PDEC[ch] || '') : PREM;
 function newBag() { const b = []; for (const [l, n] of Object.entries(DIST)) for (let i = 0; i < n; i++) b.push(l); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; }
-function newGame(first) { const f = fam(); const bag = newBag(); const ids = f.players.map(p => p.id); const racks = {}; ids.forEach(id => racks[id] = bag.splice(0, 7));
-  return { id: 'g' + Date.now(), prem: randomPrem().map(t => PCODE[t]).join(''), players: ids, board: Array(225).fill(null), racks, bag, scores: Object.fromEntries(ids.map(i => [i, 0])), turn: first || ids[0], moves: [], zeros: 0, over: false, created: Date.now() }; }
+function newGame(first, opp) { const bag = newBag(); const ids = [first, opp]; const racks = {}; ids.forEach(id => racks[id] = bag.splice(0, 7));
+  return { id: 'g' + Date.now(), kind: 'words', prem: randomPrem().map(t => PCODE[t]).join(''), players: ids, board: Array(225).fill(null), racks, bag, scores: Object.fromEntries(ids.map(i => [i, 0])), turn: first || ids[0], moves: [], zeros: 0, over: false, created: Date.now() }; }
 function evaluate(g, placed, D) {   // placed: [{i, l, blank}]
   if (!placed.length) return { err: 'Place some tiles first' };
   const PM = premOf(g);
@@ -422,24 +446,25 @@ function pickSwap(rack) {   // choose tiles to swap
       h('div', { class: 'acts' }, go2, h('button', { class: 'btn quiet block', onclick: () => fin(null) }, 'Cancel')));
     closeSheet.onclose = () => { if (!done) { done = true; res(null); } }; });
 }
-async function words() {
-  const tok = screen('Daycrest Words');
-  if (!CONFIG.backend || !fam()) { view.append(h('div', { class: 'card center' }, icon('words'), h('h2', {}, 'Play each other'), h('div', { class: 'muted' }, 'Daycrest Words needs the family connection so you can take turns.'), h('button', { class: 'btn pri', style: 'margin-top:12px', onclick: () => go('settings') }, 'Open Settings'))); return; }
+async function words(id) {
+  if (!id) return lobby('words');
+  const tok = screen('Daycrest Words', false, 'words');
   view.append(h('div', { class: 'score' }, h('div', { class: 'pl' }, h('div', { class: 'sk', style: 'height:38px;width:100%' })), h('div', { class: 'pl' }, h('div', { class: 'sk', style: 'height:38px;width:100%' }))), h('div', { class: 'sk', style: 'aspect-ratio:1;border-radius:10px' }));
-  let S, D; try { [S, D] = await Promise.all([api('state'), dict()]); } catch (e) { if (tok !== navTok) return; view.replaceChildren(h('div', { class: 'card center' }, icon('info'), h('h2', {}, 'Couldn\'t reach the game'), h('div', { class: 'muted' }, 'Check your connection and try again.'), h('button', { class: 'btn', style: 'margin-top:12px', onclick: () => words() }, 'Try again'))); return; }
+  let S, D; try { [S, D] = await Promise.all([api('game', { id }), dict()]); } catch (e) { if (tok !== navTok) return; view.replaceChildren(h('div', { class: 'card center' }, icon('info'), h('h2', {}, e.message === 'nogame' ? 'That game isn\'t here' : 'Couldn\'t reach the game'), h('div', { class: 'muted' }, e.message === 'nogame' ? 'It may have been someone else\'s game.' : 'Check your connection and try again.'), h('button', { class: 'btn', style: 'margin-top:12px', onclick: () => e.message === 'nogame' ? go('words') : words(id) }, e.message === 'nogame' ? 'See your games' : 'Try again'))); return; }
   if (tok !== navTok) return;
-  let g = S.game, ver = S.version || 0; const pid = me().id, opp = other();
-  if (!g || g.over) {
-    view.replaceChildren(); if (g && g.over) view.append(gameOverCard(g));
-    view.append(h('div', { class: 'card center' }, icon('words'), h('h2', {}, 'New game'), h('div', { class: 'muted' }, `You vs ${opp ? opp.name : 'your partner'}. Standard tiles and a fresh board layout every game. 35-point bonus for using all seven.`),
-      h('button', { class: 'btn pri', style: 'margin-top:14px', onclick: async e => { e.currentTarget.disabled = true; const ng = newGame(pid); try { const r = await api('newgame', { game: ng, version: ver }); if (r.ok) { logEvent('words-new', {}); words(); } else { toast('Someone already started one'); words(); } } catch (err) { toast('Couldn\'t start: ' + err.message); words(); } } }, 'Start a game (you go first)')));
+  let g = S.game, ver = S.version || 0; const pid = me().id; const oppId = g.players.find(x => x !== pid); const opp = { id: oppId, name: nameOf(oppId) };
+  setTitle(`Words · ${opp.name}`);
+  if (g.over) {
+    view.replaceChildren(gameOverCard(g), h('div', { class: 'card center' }, icon('words'), h('h2', {}, 'Rematch?'), h('div', { class: 'muted' }, `A fresh board against ${opp.name}. 35-point bonus for using all seven.`),
+      h('button', { class: 'btn pri', style: 'margin-top:14px', onclick: e => { e.currentTarget.disabled = true; startGame('words', oppId); } }, 'Start a new game (you go first)')),
+      h('button', { class: 'btn quiet block', onclick: () => go('words') }, 'All your Words games'));
     return;
   }
   let placed = [], sel = null, zoom = LS.get('wzoom', false), sending = false;
   const rack = g.racks[pid].slice();
   view.replaceChildren();
   const myTurn = g.turn === pid;
-  const score = h('div', { class: 'score' }, g.players.map((id, k) => h('div', { class: 'pl' + (g.turn === id ? ' turn' : '') }, h('div', { class: 'av' + (k ? ' b' : '') }, initials(nameOf(id))), h('div', { style: 'min-width:0' }, h('div', { class: 'nm' }, id === pid ? 'You' : nameOf(id)), h('b', {}, g.scores[id])))),
+  const score = h('div', { class: 'score' }, g.players.map((id, k) => h('div', { class: 'pl' + (g.turn === id ? ' turn' : '') }, avatar(id), h('div', { style: 'min-width:0' }, h('div', { class: 'nm' }, id === pid ? 'You' : nameOf(id)), h('b', {}, g.scores[id])))),
     h('div', { class: 'bag' }, h('b', {}, g.bag.length), 'in bag'));
   const bd = h('div', { class: 'bd' + (zoom ? ' zoom' : ''), role: 'grid', 'aria-label': 'Game board' }); const sq = [];
   const lastMove = g.moves.length ? (g.moves[g.moves.length - 1].cells || []) : [];
@@ -451,8 +476,8 @@ async function words() {
   const btns = h('div', { class: 'wbtns' },
     h('button', { class: 'btn', onclick: shuffle }, 'Shuffle'), h('button', { class: 'btn', onclick: recall }, 'Recall'), playBtn,
     h('button', { class: 'btn', onclick: swap, disabled: !myTurn }, 'Swap'), h('button', { class: 'btn', onclick: pass, disabled: !myTurn }, 'Pass'), zb, h('button', { class: 'btn quiet', onclick: resign }, 'Resign'));
-  const mvText = m => m.type === 'play' ? m.words.map(w => w.w).join(', ') + (m.bingo ? ' · bingo' : '') : (m.type === 'pass' ? 'Passed' : m.type === 'resigned' ? 'Resigned' : m.type.replace(/^swapped/, 'Swapped'));
-  const log = g.moves.length ? h('div', {}, h('div', { class: 'sect' }, 'Recent moves'), h('div', { class: 'log card' }, g.moves.slice(-12).reverse().map(m => h('div', { class: 'mv' }, h('div', { class: 'av' + (g.players.indexOf(m.p) ? ' b' : '') }, initials(m.p === pid ? me().name : nameOf(m.p))), h('div', { class: 'w' }, mvText(m)), h('div', { class: 'pts' }, m.type === 'play' ? '+' + m.score : ''))))) : '';
+  const mvText = m => m.type === 'play' ? m.words.map(w => w.w).join(', ') + (m.bingo ? ' · bingo' : '') : (m.type === 'pass' ? 'Passed' : m.type === 'resigned' ? 'Resigned' : String(m.type || '').replace(/^swapped/, 'Swapped'));
+  const log = g.moves.length ? h('div', {}, h('div', { class: 'sect' }, 'Recent moves'), h('div', { class: 'log card' }, g.moves.slice(-12).reverse().map(m => h('div', { class: 'mv' }, avatar(m.p, m.p === pid ? me().name : nameOf(m.p)), h('div', { class: 'w' }, mvText(m)), h('div', { class: 'pts' }, m.type === 'play' ? '+' + m.score : ''))))) : '';
   view.append(score, h('div', { class: 'bd-wrap' }, bd), hint, rk, btns, log);
   function draw() {
     for (let i = 0; i < 225; i++) { const s = sq[i]; const t = g.board[i] || placed.find(p => p.i === i); s.querySelectorAll('.tl').forEach(x => x.remove()); s.classList.toggle('has', !!t);
@@ -475,8 +500,8 @@ async function words() {
   function shuffle() { recall(); for (let i = rack.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [rack[i], rack[j]] = [rack[j], rack[i]]; } sel = null; draw(); }
   async function commit(ng, summary) {
     sending = true; draw();
-    try { const r = await api('move', { game: ng, version: ver, summary }); if (!r.ok) { toast('The game changed. Reloading…'); return words(); }
-      logEvent('words-move', { summary }); toast('Sent. ' + (ng.over ? 'Game over.' : `${nameOf(ng.turn)}'s turn.`)); setTimeout(() => ask('words'), 500); words(); } catch (e) { sending = false; draw(); toast('Couldn\'t send: ' + e.message); }
+    try { const r = await api('move', { id: g.id, game: ng, version: ver, summary }); if (!r.ok) { toast('The game changed. Reloading…'); return words(id); }
+      logEvent('words-move', { summary, opp: oppId }); toast('Sent. ' + (ng.over ? 'Game over.' : `${nameOf(ng.turn)}'s turn.`)); setTimeout(() => ask('words'), 500); words(id); } catch (e) { sending = false; draw(); toast('Couldn\'t send: ' + e.message); }
   }
   function endCheck(ng, mover) { const opp2 = ng.players.find(x => x !== mover);
     if (ng.bag.length === 0 && ng.racks[mover].length === 0) { const left = ng.racks[opp2].reduce((a, l) => a + LV[l], 0); ng.scores[mover] += left; ng.scores[opp2] -= left; ng.over = true; }
@@ -495,11 +520,11 @@ async function words() {
     const r2 = g.racks[pid].slice(); const out = []; for (const ch of pick) { const k = r2.indexOf(ch); if (k < 0) { toast(`You don't have ${ch}`); return; } out.push(r2.splice(k, 1)[0]); }
     const ng = JSON.parse(JSON.stringify(g)); while (r2.length < 7) r2.push(ng.bag.shift()); ng.bag.push(...out); for (let i = ng.bag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ng.bag[i], ng.bag[j]] = [ng.bag[j], ng.bag[i]]; }
     ng.racks[pid] = r2; ng.zeros++; ng.moves.push({ p: pid, type: `swapped ${out.length}`, ts: Date.now() }); ng.turn = ng.players.find(x => x !== pid); endCheck(ng, pid); await commit(ng, `${me().name} swapped tiles`); }
-  async function resign() { if (sending) return; if (!(await confirmSheet('Resign this game?', `${opp ? opp.name : 'Your partner'} wins, and you can start a new game.`, 'Resign', true))) return; const ng = JSON.parse(JSON.stringify(g)); ng.over = true; ng.resigned = pid; ng.moves.push({ p: pid, type: 'resigned', ts: Date.now() }); await commit(ng, `${me().name} resigned`); }
+  async function resign() { if (sending) return; if (!(await confirmSheet('Resign this game?', `${opp.name} wins, and you can start a new game.`, 'Resign', true))) return; const ng = JSON.parse(JSON.stringify(g)); ng.over = true; ng.resigned = pid; ng.moves.push({ p: pid, type: 'resigned', ts: Date.now() }); await commit(ng, `${me().name} resigned`); }
   draw();
-  clearInterval(words._poll); words._poll = setInterval(async () => { if (document.hidden || !document.body.contains(bd)) return; try { const s2 = await api('state'); if ((s2.version || 0) !== ver && !placed.length && !$('#sheet').classList.contains('show')) words(); } catch (e) {} }, 15000);
+  clearInterval(words._poll); words._poll = setInterval(async () => { if (document.hidden || !document.body.contains(bd)) return; try { const s2 = await api('game', { id }); if ((s2.version || 0) !== ver && !placed.length && !$('#sheet').classList.contains('show')) words(id); } catch (e) {} }, 15000);
 }
-function gameOverCard(g) { const pid = me().id; const [a, b] = g.players; const win = g.scores[a] === g.scores[b] ? null : (g.scores[a] > g.scores[b] ? a : b);
+function gameOverCard(g) { const pid = me().id; const [a, b] = g.players; const win = g.resigned ? g.players.find(x => x !== g.resigned) : g.scores[a] === g.scores[b] ? null : (g.scores[a] > g.scores[b] ? a : b);
   return h('div', { class: 'card center' }, icon('trophy'), h('div', { class: 'sect', style: 'margin:4px 0' }, 'Last game'),
     h('h2', {}, win ? (win === pid ? 'You won!' : `${nameOf(win)} won`) : 'A tie!'),
     h('div', { class: 'muted' }, `${a === pid ? 'You' : nameOf(a)} ${g.scores[a]} · ${b === pid ? 'You' : nameOf(b)} ${g.scores[b]}`),
@@ -513,69 +538,401 @@ async function enablePush() {
   try {
     if (!('serviceWorker' in navigator) || !('PushManager' in window)) { toast(isIOS() ? 'On iPhone, add this app to your Home Screen first (Share, then Add to Home Screen), then open it from there.' : 'This browser can\'t do push notifications.', 5000); return; }
     const perm = await Notification.requestPermission(); if (perm !== 'granted') { toast('Notifications are off. You can turn them on in Settings.'); return; }
-    const reg = await navigator.serviceWorker.ready; const key = (fam() && fam().vapid) || CONFIG.vapid;
+    const reg = await navigator.serviceWorker.ready; const key = LS.get('vapid', null) || (fam() && fam().vapid) || CONFIG.vapid;
     const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(key) });
     await api('sub', { sub: sub.toJSON(), ua: navigator.userAgent.slice(0, 120) }); LS.set('pushOn', true); toast('Notifications on'); go('home');
   } catch (e) { toast('Couldn\'t turn on notifications: ' + e.message, 4000); }
 }
-async function saveSWConfig() { try { if (!('caches' in window)) return; const c = await caches.open('dcp-cfg'); await c.put('cfg.json', new Response(JSON.stringify({ backend: CONFIG.backend, code: fam()?.code, p: me()?.id }))); } catch (e) {} }
+async function saveSWConfig() { try { if (!('caches' in window)) return; const c = await caches.open('dcp-cfg'); await c.put('cfg.json', new Response(JSON.stringify({ backend: CONFIG.backend, t: sess()?.t, code: sess() ? undefined : fam()?.code, p: me()?.id }))); } catch (e) {} }
 
-/* ---------------- setup + settings ---------------- */
-function setup() {
-  screen('Welcome'); keyHandler = null; $('#btnSettings').style.visibility = 'hidden'; $('#btnHome').style.visibility = 'hidden';
-  const code = h('input', { type: 'text', id: 'famCode', placeholder: 'Family code', autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false', value: (new URLSearchParams(location.search).get('code') || '') });
+/* ---------------- family games: shared state, lobbies, opponents ---------------- */
+const KINDS = {
+  words: { title: 'Daycrest Words', short: 'Words', icon: 'words', tone: 'wine', pitch: 'Take turns on a word board with anyone in the family' },
+  chess: { title: 'Daycrest Chess', short: 'Chess', icon: 'knight', tone: 'ink', pitch: 'Play anyone in the family, or the computer' } };
+async function fetchState() {
+  if (!linked()) return null;
+  try { const st = await api('state', { v2: true }); if (st.players) rememberPlayers(st.players); if (st.games) { st.v2 = true; LS.set('gstate', st); } return st; }
+  catch (e) { const c = LS.get('gstate', null); return c ? { ...c, stale: true } : null; }
+}
+const ago = ts => { if (!ts) return ''; const m = Math.round((Date.now() - new Date(ts).getTime()) / 6e4); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : m < 2880 ? 'yesterday' : `${Math.round(m / 1440)} days ago`; };
+async function startGame(kind, opp, opts = {}) {
+  const pid = me().id; const g = kind === 'words' ? newGame(pid, opp) : newChess(pid, opp, opts.color);
+  try { const r = await api('newgame', { game: g });
+    if (r.ok) { logEvent(kind + '-new', { opp }); closeSheet(); go(kind + '-' + r.id); }
+    else if (r.reason === 'active' && r.id) { closeSheet(); toast(`You already have a game going with ${nameOf(opp)}`); go(kind + '-' + r.id); }
+    else toast('Couldn\'t start that game. Try again.'); }
+  catch (e) { toast('Couldn\'t start: ' + e.message); }
+}
+function pickOpponent(kind, games) {
+  const others = players().filter(p => p.id !== me().id); let color = 'random';
+  const live = id => games.find(g => !g.over && g.players.includes(id));
+  const rows = others.map(p => { const g = live(p.id);
+    return h('button', { class: 'btn block pick', onclick: e => { if (g) { closeSheet(); go(kind + '-' + g.id); return; } e.currentTarget.disabled = true; e.currentTarget.lastChild.textContent = 'Starting…'; startGame(kind, p.id, { color }); } },
+      avatar(p.id, p.name), h('span', { class: 'pn' }, p.name), h('span', { class: 'small muted' }, g ? 'Game going · open' : 'Start')); });
+  const colorRow = kind === 'chess' ? [h('div', { class: 'q sm' }, 'You play'), h('div', { class: 'chips', role: 'group', 'aria-label': 'Your colour' }, [['random', 'Random'], ['w', 'White'], ['b', 'Black']].map(([v, l]) =>
+    h('button', { class: 'chip' + (v === color ? ' on' : ''), 'aria-pressed': String(v === color), onclick: e => { color = v; e.currentTarget.parentNode.querySelectorAll('.chip').forEach(c => { c.classList.toggle('on', c === e.currentTarget); c.setAttribute('aria-pressed', String(c === e.currentTarget)); }); } }, l)))] : [];
+  openSheet('New game', h('div', { class: 'kick' }, KINDS[kind].title), h('div', { class: 'q' }, 'Who do you want to play?'), ...colorRow,
+    others.length ? h('div', { class: 'picks' }, rows) : h('div', { class: 'muted', style: 'margin:8px 0' }, 'No one else in the family has joined yet.'),
+    h('div', { class: 'acts' }, h('button', { class: 'btn quiet block', onclick: () => { closeSheet(); go('family'); } }, icon('users'), 'Add someone to the family')));
+}
+function gameRow(g) {
+  const pid = me().id, opp = g.players.find(x => x !== pid), T = KINDS[g.kind]; let sub = '', pill = null;
+  if (g.kind === 'words') sub = `You ${g.scores?.[pid] ?? 0} · ${nameOf(opp)} ${g.scores?.[opp] ?? 0}`;
+  else { const white = g.players[0] === pid; sub = g.over ? chessResultText(g.result, g.reason, white ? 'w' : 'b') : `You're ${white ? 'White' : 'Black'} · ${g.n ? 'move ' + (Math.floor(g.n / 2) + 1) : 'no moves yet'}${g.drawOffer && g.drawOffer !== pid ? ' · draw offered' : ''}`; }
+  if (!g.over && g.turn === pid) pill = h('span', { class: 'pill turn' }, 'Your turn');
+  else if (g.over && g.kind === 'words') { const won = g.resigned ? g.resigned !== pid : (g.scores[pid] > g.scores[opp]); const tie = !g.resigned && g.scores[pid] === g.scores[opp]; pill = h('span', { class: 'pill' + (won ? ' go' : '') }, tie ? 'Tie' : won ? 'Won' : 'Lost'); }
+  return h('button', { class: 'card game', type: 'button', onclick: () => go(g.kind + '-' + g.id) }, avatar(opp),
+    h('div', { class: 'meta' }, h('b', {}, `vs ${nameOf(opp)}`), h('div', { class: 'small muted' }, sub + (g.updated ? ` · ${ago(g.updated)}` : ''))), pill || icon('chev', 'chev'));
+}
+async function lobby(kind) {
+  const T = KINDS[kind]; const tok = screen(T.title); keyHandler = null;
+  const top = h('div', { class: 'card center lobby-top' }, h('div', { class: 'gi ' + T.tone, style: 'width:56px;height:56px;margin:2px auto 10px;border-radius:16px' }, icon(T.icon)), h('h2', {}, T.title), h('div', { class: 'muted' }, T.pitch));
+  view.append(top);
+  if (kind === 'chess') view.append(aiCard());
+  if (!linked()) { top.append(h('button', { class: 'btn pri', style: 'margin-top:14px', onclick: () => { LS.set('me', null); go('home'); } }, 'Sign in to play the family')); return; }
+  const box = h('div', { 'aria-busy': 'true' }, skCard(), skCard()); view.append(box);
+  const st = await fetchState(); if (tok !== navTok) return;
+  if (!st || !st.v2) { box.replaceChildren(h('div', { class: 'note' }, icon('info'), st ? 'Family games are waiting on the Daycrest Play server update.' : 'Couldn\'t reach the family games. Check your connection.')); return; }
+  const gs = st.games.filter(g => g.kind === kind); const pid = me().id;
+  top.append(h('button', { class: 'btn pri', style: 'margin-top:14px', onclick: () => pickOpponent(kind, gs) }, 'New game'));
+  const yours = gs.filter(g => !g.over && g.turn === pid), theirs = gs.filter(g => !g.over && g.turn !== pid), done = gs.filter(g => g.over).slice(0, 6);
+  box.replaceChildren(...[
+    yours.length ? [h('div', { class: 'sect' }, 'Your move'), ...yours.map(gameRow)] : [],
+    theirs.length ? [h('div', { class: 'sect' }, 'Their move'), ...theirs.map(gameRow)] : [],
+    !yours.length && !theirs.length ? [h('div', { class: 'note' }, icon('info'), 'No games going. Tap New game and pick someone.')] : [],
+    done.length ? [h('div', { class: 'sect' }, 'Finished'), ...done.map(gameRow)] : []].flat());
+  box.removeAttribute('aria-busy');
+  if (st.stale) box.prepend(h('div', { class: 'note' }, icon('info'), 'Offline. Showing your games as of the last check.'));
+}
+
+/* ---------------- CHESS ---------------- */
+(function pieceStyles() { if (!window.DPIECES) return; const css = Object.entries(DPIECES).map(([k, svg]) => `.pc.${k}{background-image:url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}")}`).join('\n');
+  document.head.append(h('style', {}, css)); })();
+const PNAME = { K: 'king', Q: 'queen', R: 'rook', B: 'bishop', N: 'knight', P: 'pawn' };
+function newChess(first, opp, color = 'random') { const meWhite = color === 'w' ? true : color === 'b' ? false : Math.random() < .5; const players = meWhite ? [first, opp] : [opp, first];
+  return { id: 'c' + Date.now(), kind: 'chess', players, moves: [], history: [], turn: players[0], over: false, result: null, reason: null, drawOffer: null, created: Date.now() }; }
+function chessResultText(result, reason, myColor) {
+  if (!result) return '';
+  if (result === '1/2-1/2') return `Draw${reason ? ' by ' + reason : ''}`;
+  const won = (result === '1-0') === (myColor === 'w');
+  return (won ? 'You won' : 'You lost') + (reason ? ' by ' + reason : '');
+}
+let chessWorker = null, thinkId = 0;
+function computerMove(fen, level, recent) {
+  return new Promise(res => {
+    try { if (!chessWorker) chessWorker = new Worker('chess-worker.js'); const id = ++thinkId;
+      const on = e => { if (e.data.id !== id) return; chessWorker.removeEventListener('message', on); res(e.data.res); };
+      chessWorker.addEventListener('message', on); chessWorker.postMessage({ fen, level, recent, id }); }
+    catch (e) { setTimeout(() => res(DChess.think(fen, level, recent)), 30); }
+  });
+}
+function aiCard() {
+  const s = LS.get('chess-ai', null); const live = s && s.moves && !s.over;
+  return h('button', { class: 'card game', type: 'button', onclick: () => live ? go('chess-ai') : aiSetup() }, h('div', { class: 'gi green' }, icon('cpu')),
+    h('div', { class: 'meta' }, h('b', {}, 'Play the computer'), h('div', { class: 'small muted' }, live ? `Game in progress · ${['', 'Easy', 'Medium', 'Hard'][s.level]} · move ${Math.floor(s.moves.length / 2) + 1}` : 'Easy, medium or hard, any time')), icon('chev', 'chev'));
+}
+function aiSetup() {
+  let level = LS.get('chess-ai-level', 2), color = 'w';
+  const chips = (label, opts, get, set) => [h('div', { class: 'q sm' }, label), h('div', { class: 'chips', role: 'group', 'aria-label': label }, opts.map(([v, l]) => h('button', { class: 'chip' + (get() === v ? ' on' : ''), 'aria-pressed': String(get() === v),
+    onclick: e => { set(v); e.currentTarget.parentNode.querySelectorAll('.chip').forEach(c => { c.classList.toggle('on', c === e.currentTarget); c.setAttribute('aria-pressed', String(c === e.currentTarget)); }); } }, l)))];
+  openSheet('Play the computer', h('div', { class: 'kick' }, 'Daycrest Chess'), h('div', { class: 'q' }, 'Play the computer'),
+    ...chips('Level', [[1, 'Easy'], [2, 'Medium'], [3, 'Hard']], () => level, v => level = v),
+    ...chips('You play', [['w', 'White'], ['b', 'Black'], ['random', 'Random']], () => color, v => color = v),
+    h('div', { class: 'acts' }, h('button', { class: 'btn', onclick: closeSheet }, 'Cancel'), h('button', { class: 'btn pri', onclick: () => {
+      const human = color === 'random' ? (Math.random() < .5 ? 'w' : 'b') : color; LS.set('chess-ai-level', level);
+      LS.set('chess-ai', { moves: [], human, level, over: false, started: Date.now() }); closeSheet(); go('chess-ai'); } }, 'Start')));
+}
+async function chessGame(id) {
+  if (!id) return lobby('chess');
+  const ai = id === 'ai'; const tok = screen(ai ? 'Chess · Computer' : 'Daycrest Chess', false, 'chess'); keyHandler = null;
+  const pid = linked() ? me().id : 'me';
+  let g, ver = 0;
+  if (ai) { const s = LS.get('chess-ai', null); if (!s) return aiSetup(), lobby('chess');
+    g = { id: 'ai', kind: 'chess', players: s.human === 'w' ? [pid, 'ai'] : ['ai', pid], moves: s.moves, over: s.over, result: s.result, reason: s.reason, level: s.level }; }
+  else {
+    view.append(h('div', { class: 'sk', style: 'height:44px;margin:6px 0' }), h('div', { class: 'sk', style: 'aspect-ratio:1;border-radius:10px' }));
+    try { const S = await api('game', { id }); g = S.game; ver = S.version || 0; }
+    catch (e) { if (tok !== navTok) return; view.replaceChildren(h('div', { class: 'card center' }, icon('info'), h('h2', {}, e.message === 'nogame' ? 'That game isn\'t here' : 'Couldn\'t reach the game'), h('div', { class: 'muted' }, 'Check your connection and try again.'), h('button', { class: 'btn', style: 'margin-top:12px', onclick: () => chessGame(id) }, 'Try again'))); return; }
+    if (tok !== navTok) return;
+  }
+  const myColor = g.players[0] === pid ? 'w' : 'b'; const oppId = g.players.find(x => x !== pid);
+  if (!ai) setTitle(`Chess · ${nameOf(oppId)}`);
+  let R; try { R = DChess.replay(g.moves); } catch (e) { view.replaceChildren(h('div', { class: 'card center' }, icon('info'), h('h2', {}, 'This game has a problem'), h('div', { class: 'muted' }, 'One of its moves doesn\'t check out.'))); return; }
+  let flip = LS.get('chess-flip', false), sel = null, pending = null, sending = false, thinking = false;
+  const bottom = () => (myColor === 'w') !== flip ? 'w' : 'b';
+  const view2 = () => {
+    const over = g.over || R.over; const turnColor = R.state.turn; const myTurn = !over && turnColor === myColor && !pending;
+    const bar = (color) => { const id = g.players[color === 'w' ? 0 : 1]; const cap = DChess.captured(R.state)[color === 'w' ? 'b' : 'w'];
+      const adv = (() => { const V = { Q: 9, R: 5, B: 3, N: 3, P: 1 }; const c = DChess.captured(R.state); const mine = c[color === 'w' ? 'b' : 'w'].reduce((a, t) => a + V[t], 0), theirs = c[color].reduce((a, t) => a + V[t], 0); return mine - theirs; })();
+      return h('div', { class: 'cbar' + (!over && turnColor === color ? ' turn' : '') }, id === 'ai' ? h('div', { class: 'av c3', 'aria-hidden': 'true' }, icon('cpu')) : avatar(id, id === pid ? me()?.name || 'You' : nameOf(id)),
+        h('div', { class: 'nm' }, h('b', {}, id === pid ? 'You' : id === 'ai' ? `Computer · ${['', 'Easy', 'Medium', 'Hard'][g.level]}` : nameOf(id)), h('span', { class: 'small muted' }, color === 'w' ? 'White' : 'Black')),
+        h('div', { class: 'caps', 'aria-label': `Captured: ${cap.length ? cap.map(t => PNAME[t]).join(', ') : 'nothing'}` }, cap.map(t => h('i', { class: `pc ${color === 'w' ? 'b' : 'w'}${t}` })), adv > 0 ? h('span', { class: 'small muted' }, '+' + adv) : ''),
+        !over && turnColor === color ? h('span', { class: 'pill turn' }, thinking && id === 'ai' ? 'Thinking…' : 'To move') : ''); };
+    const st = pending ? pending.R : R; const shown = st.state.b;
+    const targets = sel != null && !pending ? R.legal.filter(m => m.from === sel) : [];
+    const ksq = st.check ? shown.indexOf(st.state.turn + 'K') : -1;
+    const lm = st.last ? [st.last.from, st.last.to] : [];
+    const bd = h('div', { class: 'cb', role: 'grid', 'aria-label': 'Chess board' });
+    for (let k = 0; k < 64; k++) {
+      const i = bottom() === 'w' ? k : 63 - k; const r = i >> 3, f = i & 7; const p = shown[i];
+      const tgt = targets.find(m => m.to === i);
+      const cls = 'sq ' + ((r + f) % 2 ? 'dk' : 'lt') + (lm.includes(i) ? ' lm' : '') + (sel === i && !pending ? ' sel' : '') + (i === ksq ? ' chk' : '') + (tgt ? (p || tgt.ep ? ' cap' : ' dot') : '');
+      const label = `${DChess.sqName(i)}${p ? ', ' + (p[0] === 'w' ? 'white ' : 'black ') + PNAME[p[1]] : ''}`;
+      const s = h('div', { class: cls, role: 'gridcell', 'aria-label': label, onclick: () => tap(i) }, p ? h('i', { class: 'pc ' + p }) : '');
+      if ((bottom() === 'w' ? f === 0 : f === 7)) s.append(h('span', { class: 'rk' }, String(8 - r)));
+      if ((bottom() === 'w' ? r === 7 : r === 0)) s.append(h('span', { class: 'fl' }, 'abcdefgh'[f]));
+      bd.append(s);
+    }
+    const hist = (pending ? pending.R : R).history; const pairs = [];
+    for (let i = 0; i < hist.length; i += 2) pairs.push(h('span', { class: 'mp' }, h('em', {}, (i / 2 + 1) + '.'), ' ', hist[i].san, hist[i + 1] ? ' ' + hist[i + 1].san : ''));
+    const movesEl = h('div', { class: 'cmoves', 'aria-label': 'Moves' }, pairs.length ? pairs : h('span', { class: 'muted' }, 'No moves yet. White starts.'));
+    let status;
+    if (over) { const o = g.over ? { result: g.result, reason: g.reason } : R.over; status = h('div', { class: 'hint live' }, chessResultText(o.result, o.reason, myColor) + '.'); }
+    else if (pending) status = h('div', { class: 'hint live' }, `${pending.san}. Send it, or undo and pick again.`);
+    else if (myTurn) status = h('div', { class: 'hint' + (R.check ? ' err' : '') }, R.check ? 'Check! Get your king to safety.' : sel != null ? 'Tap a highlighted square.' : 'Your move. Tap a piece.');
+    else status = h('div', { class: 'hint' }, ai ? 'The computer is thinking…' : `Waiting on ${nameOf(oppId)}. You'll get a ping when it's your move.`);
+    const offer = !ai && !over && g.drawOffer && g.drawOffer !== pid;
+    const btns = h('div', { class: 'cbtns' },
+      pending ? [h('button', { class: 'btn', onclick: () => { pending = null; sel = null; draw(); } }, 'Undo'), h('button', { class: 'btn pri', disabled: sending, onclick: () => send() }, sending ? 'Sending…' : 'Send move')] : [
+        h('button', { class: 'btn', 'aria-label': 'Flip the board', onclick: () => { flip = !flip; LS.set('chess-flip', flip); draw(); } }, icon('flip'), 'Flip'),
+        ai && !over ? h('button', { class: 'btn', disabled: thinking || g.moves.length < 1, onclick: takeBack }, 'Take back') : '',
+        !ai && !over && !offer ? h('button', { class: 'btn', disabled: g.drawOffer === pid || sending, onclick: offerDraw }, g.drawOffer === pid ? 'Draw offered' : 'Offer draw') : '',
+        !over ? h('button', { class: 'btn quiet', onclick: resign }, 'Resign') : '',
+        over ? h('button', { class: 'btn pri', onclick: () => ai ? aiSetup() : startGame('chess', oppId, { color: myColor === 'w' ? 'b' : 'w' }) }, ai ? 'New game' : 'Rematch') : '',
+        over && !ai ? h('button', { class: 'btn', onclick: () => rateGame('chess') }, 'Rate it') : '']);
+    const offerCard = offer ? h('div', { class: 'card offer' }, h('div', { class: 'q' }, `${nameOf(oppId)} offers a draw`), h('div', { class: 'row', style: 'margin-top:10px' }, h('button', { class: 'btn', onclick: () => answerDraw(false) }, 'Keep playing'), h('button', { class: 'btn pri', onclick: () => answerDraw(true) }, 'Accept the draw'))) : '';
+    view.replaceChildren(bar(bottom() === 'w' ? 'b' : 'w'), h('div', { class: 'cb-wrap' }, bd), bar(bottom()), status, offerCard, btns, h('div', { class: 'sect' }, 'Moves'), movesEl);
+    movesEl.scrollLeft = movesEl.scrollWidth;
+  };
+  const draw = view2;
+  async function tap(i) {
+    if (pending || sending || thinking) return; const over = g.over || R.over; if (over || R.state.turn !== myColor) return;
+    const p = R.state.b[i];
+    if (sel != null) { const ms = R.legal.filter(m => m.from === sel && m.to === i);
+      if (ms.length) { let m = ms[0]; if (ms.length > 1) { const pr = await pickPromotion(myColor); if (!pr) return; m = ms.find(x => x.promo === pr); } return choose(m); } }
+    sel = p && p[0] === myColor && sel !== i ? i : null; draw();
+  }
+  function choose(m) {
+    const u = DChess.uci(m); const nR = DChess.replay(g.moves.concat(u)); const san = nR.history[nR.history.length - 1].san;
+    sel = null;
+    if (ai) { g.moves = g.moves.concat(u); R = nR; saveAI(); draw(); if (!R.over) aiTurn(); return; }
+    pending = { u, R: nR, san }; draw();
+  }
+  function saveAI() { const o = R.over; LS.set('chess-ai', { moves: g.moves, human: myColor, level: g.level, over: !!o || !!g.over, result: g.result || (o && o.result) || null, reason: g.reason || (o && o.reason) || null });
+    if (o && !g.logged) { g.logged = 1; logEvent('chess-ai', { level: g.level, result: o.result, reason: o.reason, color: myColor }); } }
+  async function aiTurn() {
+    thinking = true; draw(); const t0 = Date.now();
+    const keys = []; { let s = DChess.parseFen(DChess.START); keys.push(DChess.posKey(s)); }
+    const res = await computerMove(R.fen, g.level, R.history.length ? [] : keys);
+    await new Promise(r => setTimeout(r, Math.max(0, 450 - (Date.now() - t0))));
+    if (tok !== navTok) return; thinking = false;
+    if (!res) { draw(); return; }
+    g.moves = g.moves.concat(res.uci); R = DChess.replay(g.moves); saveAI(); draw();
+  }
+  function takeBack() { if (thinking) return; const n = R.state.turn === myColor ? 2 : 1; g.moves = g.moves.slice(0, Math.max(0, g.moves.length - n)); g.over = false; g.result = g.reason = null; R = DChess.replay(g.moves); saveAI(); draw(); }
+  async function commit(ng, summary) {
+    sending = true; draw();
+    try { const r = await api('move', { id: g.id, game: ng, version: ver, summary }); if (!r.ok) { toast('The game changed. Reloading…'); return chessGame(id); }
+      logEvent('chess-move', { opp: oppId, n: ng.moves.length, over: ng.over || false }); toast(ng.over ? 'Sent. Game over.' : `Sent. ${nameOf(oppId)}'s move.`); chessGame(id); }
+    catch (e) { sending = false; draw(); toast('Couldn\'t send: ' + e.message); }
+  }
+  function send() {
+    if (!pending || sending) return; const ng = JSON.parse(JSON.stringify(g)); ng.moves.push(pending.u); ng.history = pending.R.history.map(x => x.san); ng.drawOffer = null;
+    ng.turn = ng.players[pending.R.state.turn === 'w' ? 0 : 1]; ng.fen = pending.R.fen;
+    if (pending.R.over) { ng.over = true; ng.result = pending.R.over.result; ng.reason = pending.R.over.reason; }
+    const summary = `${me().name} played ${pending.san}` + (pending.R.over ? ` · ${pending.R.over.reason === 'checkmate' ? 'Checkmate!' : 'Draw by ' + pending.R.over.reason}` : pending.R.check ? ' · Check!' : '');
+    commit(ng, summary);
+  }
+  async function resign() {
+    if (!(await confirmSheet('Resign this game?', ai ? 'The computer wins this one.' : `${nameOf(oppId)} wins, and you can start a rematch.`, 'Resign', true))) return;
+    const result = myColor === 'w' ? '0-1' : '1-0';
+    if (ai) { g.over = true; g.result = result; g.reason = 'resignation'; LS.set('chess-ai', { ...LS.get('chess-ai', {}), over: true, result, reason: 'resignation' }); logEvent('chess-ai', { level: g.level, result, reason: 'resignation', color: myColor }); draw(); return; }
+    const ng = JSON.parse(JSON.stringify(g)); ng.over = true; ng.result = result; ng.reason = 'resignation'; ng.drawOffer = null; commit(ng, `${me().name} resigned`);
+  }
+  async function offerDraw() { if (!(await confirmSheet('Offer a draw?', `${nameOf(oppId)} can accept it or keep playing.`, 'Offer draw'))) return; const ng = JSON.parse(JSON.stringify(g)); ng.drawOffer = pid; commit(ng, `${me().name} offers a draw`); }
+  function answerDraw(yes) { const ng = JSON.parse(JSON.stringify(g)); ng.drawOffer = null; if (yes) { ng.over = true; ng.result = '1/2-1/2'; ng.reason = 'agreement'; } commit(ng, yes ? `${me().name} accepted the draw` : `${me().name} wants to keep playing`); }
+  draw();
+  if (ai && !R.over && !g.over && R.state.turn !== myColor) aiTurn();
+  if (!ai) { clearInterval(chessGame._poll); chessGame._poll = setInterval(async () => { if (document.hidden || pending || sending || $('#sheet').classList.contains('show')) return; try { const s2 = await api('game', { id }); if ((s2.version || 0) !== ver) chessGame(id); } catch (e) {} }, 15000); }
+}
+function pickPromotion(color) {
+  return new Promise(res => { let done = false; const fin = v => { if (done) return; done = true; closeSheet.onclose = null; closeSheet(); res(v); };
+    openSheet('Promote your pawn', h('div', { class: 'q' }, 'Promote your pawn to'), h('div', { class: 'promo' }, ['Q', 'R', 'B', 'N'].map(t => h('button', { 'aria-label': PNAME[t], onclick: () => fin(t) }, h('i', { class: `pc ${color}${t}` }), h('span', {}, PNAME[t])))),
+      h('div', { class: 'acts' }, h('button', { class: 'btn quiet block', onclick: () => fin(null) }, 'Cancel')));
+    closeSheet.onclose = () => { if (!done) { done = true; res(null); } }; });
+}
+
+/* ---------------- sign-in (emailed code), joining, family ---------------- */
+const SIGNIN_MSG = { bademail: 'That email doesn\'t look right', slowdown: 'Too many codes for now. Wait a bit and try again.', name: 'Type your name first', claimtaken: 'That player already has an email. Pick another.',
+  wrong: 'That code isn\'t right', expired: 'That code ran out. Send a new one.', toomany: 'Too many tries. Send a new code.', nocode: 'Send a code first', notmember: 'You\'re not on the family list yet', badcode: 'That family code didn\'t work' };
+async function serverVersion() { try { const r = await fetch(CONFIG.backend, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ a: 'ping' }) }); const j = await r.json(); return j.v || 1; } catch (e) { return 2; } }
+function finishSignin(r, email) {
+  LS.set('session', { t: r.token, me: r.me, email }); LS.set('me', r.me); rememberPlayers(r.players); if (r.vapid) LS.set('vapid', r.vapid);
+  LS.set('family', null); saveSWConfig(); logEvent('hello', { ua: navigator.userAgent.slice(0, 80), via: 'email' });
+}
+function codeForm(email, onCode, onResend, onBack) {   // the 6-digit step, shared by sign-in and "add your email"
+  const inp = h('input', { type: 'text', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 6, pattern: '[0-9]*', id: 'otp', class: 'otp', placeholder: '000000', 'aria-label': '6-digit code' });
+  const btn = h('button', { class: 'btn pri block', onclick: () => submit() }, 'Sign in');
+  async function submit() { const v = inp.value.replace(/\D/g, ''); if (v.length !== 6) { inp.focus(); toast('Type the 6-digit code from the email'); return; }
+    btn.disabled = true; btn.textContent = 'Checking…'; const ok = await onCode(v); if (!ok) { btn.disabled = false; btn.textContent = 'Sign in'; inp.select(); } }
+  inp.addEventListener('input', () => { inp.value = inp.value.replace(/\D/g, '').slice(0, 6); if (inp.value.length === 6) submit(); });
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') submit(); });
+  setTimeout(() => inp.focus({ preventScroll: true }), 350);
+  return [h('div', { class: 'q', style: 'margin-top:0' }, 'Check your email'), h('div', { class: 'small muted', style: 'margin:2px 0 12px' }, 'We sent a 6-digit code to ', h('b', {}, email), '. It works for 10 minutes.'), inp,
+    h('div', { style: 'display:grid;gap:8px;margin-top:14px' }, btn, h('div', { class: 'row', style: 'justify-content:space-between' }, h('button', { class: 'btn quiet', onclick: onResend }, 'Send a new code'), onBack ? h('button', { class: 'btn quiet', onclick: onBack }, 'Different email') : ''))];
+}
+async function setup() {
+  const tok = screen('Welcome'); keyHandler = null; $('#btnSettings').style.visibility = 'hidden'; $('#btnHome').style.visibility = 'hidden';
+  const box = h('div', { class: 'card' });
+  view.append(h('div', { class: 'hero center' }, h('div', { class: 'gi green', style: 'width:64px;height:64px;margin:6px auto 12px;border-radius:18px' }, icon('crest')), h('h1', { class: 'h1' }, 'Daycrest Play'), h('div', { class: 'sub' }, 'Daily puzzles, plus Words and chess with your family.')), box);
+  const solo = h('button', { class: 'btn quiet block', onclick: () => { LS.set('me', { id: 'solo', name: 'Me' }); go('home'); } }, 'Play without signing in');
+  if (CONFIG.backend && (await serverVersion()) < 2) { if (tok === navTok) legacySetup(box, solo); return; }
+  let email = '', extra = {};
+  stepEmail();
+  function stepEmail() {
+    const inp = h('input', { type: 'email', id: 'em', inputmode: 'email', autocomplete: 'email', autocapitalize: 'off', spellcheck: 'false', placeholder: 'you@example.com', value: email });
+    const btn = h('button', { class: 'btn pri block', onclick: go1 }, 'Email me a code');
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') go1(); });
+    box.replaceChildren(h('label', { for: 'em', style: 'margin-top:0' }, 'Your email'), inp, h('div', { class: 'small muted', style: 'margin-top:6px' }, 'We\'ll email you a 6-digit code to sign in. No password to remember.'),
+      h('div', { style: 'display:grid;gap:8px;margin-top:14px' }, btn, solo));
+    async function go1() { email = inp.value.trim().toLowerCase(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { inp.focus(); toast('Type your email address'); return; }
+      extra = {}; btn.disabled = true; btn.textContent = 'Sending…'; await send(); if (document.body.contains(btn)) { btn.disabled = false; btn.textContent = 'Email me a code'; } }
+  }
+  async function send() {
+    let r; try { r = await api('signin', { email, ...extra }); } catch (e) { toast('Couldn\'t reach Daycrest Play. Check your connection.'); return; }
+    if (r.ok) return stepCode();
+    if (r.reason === 'notmember') return stepJoin(extra.join ? 'That family code didn\'t work.' : '');
+    if (r.reason === 'claim') return stepClaim(r.claimable);
+    toast(SIGNIN_MSG[r.reason] || 'Something went wrong. Try again.');
+  }
+  function stepJoin(err) {
+    const nm = h('input', { type: 'text', id: 'jn', autocomplete: 'given-name', placeholder: 'First name', value: extra.name || '', maxlength: 24 });
+    const fc = h('input', { type: 'text', id: 'jc', autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false', placeholder: 'Family code' });
+    const btn = h('button', { class: 'btn pri block', onclick: async () => { if (!nm.value.trim()) { nm.focus(); toast('Type your name'); return; } if (!fc.value.trim()) { fc.focus(); toast('Type the family code'); return; }
+      extra = { name: nm.value.trim(), join: fc.value.trim() }; btn.disabled = true; btn.textContent = 'Sending…'; await send(); if (document.body.contains(btn)) { btn.disabled = false; btn.textContent = 'Join the family'; } } }, 'Join the family');
+    box.replaceChildren(h('div', { class: 'q', style: 'margin-top:0' }, 'New here?'), h('div', { class: 'small muted', style: 'margin:2px 0 4px' }, h('b', {}, email), ' isn\'t on the family list yet. Join with the family code, or ask someone in the family to add your email under Family.'),
+      err ? h('div', { class: 'hint err', style: 'margin:8px 0 0' }, err) : '',
+      h('label', { for: 'jn' }, 'Your name'), nm, h('label', { for: 'jc' }, 'Family code'), fc,
+      h('div', { style: 'display:grid;gap:8px;margin-top:14px' }, btn, h('button', { class: 'btn quiet block', onclick: stepEmail }, 'Use a different email')));
+    setTimeout(() => (extra.name ? fc : nm).focus({ preventScroll: true }), 300);
+  }
+  function stepClaim(list) {
+    box.replaceChildren(h('div', { class: 'q', style: 'margin-top:0' }, 'Already playing on another phone?'), h('div', { class: 'small muted', style: 'margin:2px 0 12px' }, 'Pick yourself to keep your games and scores. Otherwise you\'ll join as someone new.'),
+      h('div', { class: 'picks' }, list.map(p => h('button', { class: 'btn block pick', onclick: () => { extra.claim = p.id; send(); } }, avatar(p.id, p.name), h('span', { class: 'pn' }, `I'm ${p.name}`)))),
+      h('div', { style: 'display:grid;gap:8px;margin-top:10px' }, h('button', { class: 'btn block', onclick: () => { extra.claim = 'new'; send(); } }, `No, I'm new${extra.name ? ' (' + extra.name + ')' : ''}`), h('button', { class: 'btn quiet block', onclick: stepEmail }, 'Start over')));
+  }
+  function stepCode() {
+    box.replaceChildren(...codeForm(email, async (otp) => {
+      let r; try { r = await api('verify', { email, otp, ua: navigator.userAgent.slice(0, 120) }); } catch (e) { toast('Couldn\'t reach Daycrest Play. Try again.'); return false; }
+      if (!r.ok) { toast(r.reason === 'wrong' && r.left ? `That code isn't right. ${r.left} tr${r.left === 1 ? 'y' : 'ies'} left.` : (SIGNIN_MSG[r.reason] || 'That didn\'t work.'), 3500); if (r.reason === 'expired' || r.reason === 'toomany') stepCode(); return false; }
+      finishSignin(r, email); toast(`Welcome, ${r.me.name}!`); go('home'); return true;
+    }, () => send(), stepEmail));
+  }
+}
+function legacySetup(box, solo) {   // the server hasn't had the family update yet: connect with the family code, as before
+  const code = h('input', { type: 'text', id: 'famCode', placeholder: 'Family code', autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false' });
   const connectBtn = h('button', { class: 'btn pri block', onclick: connect }, 'Connect');
-  const box = h('div', { class: 'card' }, h('label', { for: 'famCode', style: 'margin-top:0' }, 'Family code'), code, h('div', { class: 'small muted', style: 'margin-top:6px' }, 'Connecting lets you take turns in Daycrest Words and sends your feedback to Life OS.'),
-    h('div', { style: 'display:grid;gap:8px;margin-top:14px' }, connectBtn, h('button', { class: 'btn quiet block', onclick: () => { LS.set('me', { id: 'solo', name: 'Me' }); go('home'); } }, 'Play without connecting')));
+  box.replaceChildren(h('label', { for: 'famCode', style: 'margin-top:0' }, 'Family code'), code, h('div', { class: 'small muted', style: 'margin-top:6px' }, 'Connecting lets you take turns in Daycrest Words and sends your feedback to Life OS.'),
+    h('div', { style: 'display:grid;gap:8px;margin-top:14px' }, connectBtn, solo));
   code.addEventListener('keydown', e => { if (e.key === 'Enter') connect(); });
-  view.append(h('div', { class: 'hero center' }, h('div', { class: 'gi green', style: 'width:64px;height:64px;margin:6px auto 12px;border-radius:18px' }, icon('crest')), h('h1', { class: 'h1' }, 'Daycrest Play'), h('div', { class: 'sub' }, 'A daily crossword, a daily Wordle, and a word game for two.')), box);
   async function connect() {
-    if (!CONFIG.backend) { toast('The family server isn\'t set up yet. Play without connecting for now.'); return; }
     if (!code.value.trim()) { code.focus(); toast('Enter your family code'); return; }
     connectBtn.disabled = true; connectBtn.textContent = 'Connecting…';
     try { const r = await api('hello', { code: code.value.trim() }); LS.set('family', { code: code.value.trim(), players: r.players, vapid: r.vapid });
-      box.replaceChildren(h('div', { class: 'q', style: 'margin-top:0' }, 'Who\'s playing on this device?'), h('div', { style: 'display:grid;gap:8px;margin-top:10px' }, r.players.map((p, k) => h('button', { class: 'btn block', style: 'justify-content:flex-start;gap:12px', onclick: () => { LS.set('me', p); saveSWConfig(); logEvent('hello', { ua: navigator.userAgent.slice(0, 80) }); go('home'); } }, h('span', { class: 'av' + (k ? ' b' : '') }, initials(p.name)), p.name))));
+      box.replaceChildren(h('div', { class: 'q', style: 'margin-top:0' }, 'Who\'s playing on this device?'), h('div', { class: 'picks', style: 'margin-top:10px' }, r.players.map(p => h('button', { class: 'btn block pick', onclick: () => { LS.set('me', p); saveSWConfig(); logEvent('hello', { ua: navigator.userAgent.slice(0, 80) }); go('home'); } }, avatar(p.id, p.name), h('span', { class: 'pn' }, p.name)))));
     } catch (e) { connectBtn.disabled = false; connectBtn.textContent = 'Connect'; toast(e.message === 'badcode' ? 'That code didn\'t work' : 'Couldn\'t connect: ' + e.message); }
   }
 }
+function linkEmail() {   // a phone set up with the family code adds an email, keeping the same player
+  const f = fam(), m = me(); if (!f || !m) return;
+  const inp = h('input', { type: 'email', id: 'lem', inputmode: 'email', autocomplete: 'email', autocapitalize: 'off', spellcheck: 'false', placeholder: 'you@example.com' });
+  let email = '';
+  const send = async () => { let r; try { r = await api('signin', { email, join: f.code, claim: m.id }); } catch (e) { toast('Couldn\'t reach Daycrest Play'); return; }
+    if (!r.ok) { toast(SIGNIN_MSG[r.reason] || 'That didn\'t work.'); return; }
+    openSheet('Add your email', ...codeForm(email, async otp => { let v; try { v = await api('verify', { email, otp, ua: navigator.userAgent.slice(0, 120) }); } catch (e) { toast('Couldn\'t reach Daycrest Play'); return false; }
+      if (!v.ok) { toast(v.reason === 'wrong' && v.left ? `That code isn't right. ${v.left} tr${v.left === 1 ? 'y' : 'ies'} left.` : (SIGNIN_MSG[v.reason] || 'That didn\'t work.'), 3500); return false; }
+      finishSignin(v, email); closeSheet(); toast('Done. You can sign in with your email on any phone now.', 3500); go('home'); return true; }, send)); };
+  const btn = h('button', { class: 'btn pri block', onclick: async () => { email = inp.value.trim().toLowerCase(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { inp.focus(); toast('Type your email address'); return; } btn.disabled = true; btn.textContent = 'Sending…'; await send(); btn.disabled = false; btn.textContent = 'Email me a code'; } }, 'Email me a code');
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') btn.click(); });
+  openSheet('Add your email', h('div', { class: 'kick' }, 'Sign in anywhere'), h('div', { class: 'q' }, `Add your email, ${m.name}`), h('div', { class: 'small muted', style: 'margin-bottom:10px' }, 'We\'ll email a code to check it\'s yours. Your games and scores stay the same.'), inp,
+    h('div', { class: 'acts' }, h('button', { class: 'btn', onclick: closeSheet }, 'Not now'), btn));
+}
+async function family() {
+  const tok = screen('Family'); keyHandler = null;
+  if (!linked()) { view.append(h('div', { class: 'card center' }, icon('users'), h('h2', {}, 'Play with your family'), h('div', { class: 'muted' }, 'Sign in with your email to see the family and play them.'), h('button', { class: 'btn pri', style: 'margin-top:12px', onclick: () => { LS.set('me', null); go('home'); } }, 'Sign in'))); return; }
+  const listBox = h('div', { class: 'list', 'aria-busy': 'true' }, h('div', { class: 'li' }, h('div', { class: 'sk', style: 'height:30px;width:100%' })));
+  const nm = h('input', { type: 'text', id: 'invName', placeholder: 'Their first name', maxlength: 24, autocomplete: 'off' });
+  const em = h('input', { type: 'email', id: 'invEmail', placeholder: 'Their email', inputmode: 'email', autocapitalize: 'off', spellcheck: 'false', autocomplete: 'off' });
+  const addBtn = h('button', { class: 'btn pri block', style: 'margin-top:12px', onclick: invite }, 'Add to the family');
+  const myName = h('input', { type: 'text', id: 'myName', value: me().name, maxlength: 24 });
+  view.append(h('div', { class: 'sect' }, 'Family'), listBox,
+    h('div', { class: 'sect' }, 'Add someone'), h('div', { class: 'card' }, h('div', { class: 'small muted', style: 'margin-bottom:4px' }, 'Add their email, then tell them to open Daycrest Play and sign in with it. They\'ll get a code by email. Nothing is sent until they ask for it.'),
+      h('label', { for: 'invName' }, 'Name'), nm, h('label', { for: 'invEmail' }, 'Email'), em, addBtn),
+    h('div', { class: 'sect' }, 'You'), h('div', { class: 'card' }, h('label', { for: 'myName', style: 'margin-top:0' }, 'Your name in games'), h('div', { class: 'row', style: 'flex-wrap:nowrap' }, myName, h('button', { class: 'btn', onclick: rename }, 'Save')),
+      sess() ? h('button', { class: 'btn quiet block', style: 'margin-top:10px', onclick: signOut }, 'Sign out on this phone') : h('button', { class: 'btn block', style: 'margin-top:10px', onclick: linkEmail }, icon('mail'), 'Add your email')));
+  let r; try { r = await api('members'); } catch (e) { if (tok === navTok) listBox.replaceChildren(h('div', { class: 'li' }, h('span', { class: 'muted' }, 'Couldn\'t load the family list.'))); return; }
+  if (tok !== navTok) return;
+  rememberPlayers(r.members.filter(m => m.status === 'active').map(m => ({ id: m.id, name: m.name })));
+  listBox.replaceChildren(...r.members.map(m => h('div', { class: 'li' }, avatar(m.id, m.name), h('div', { class: 'lt' }, h('b', {}, m.id === me().id ? `${m.name} (you)` : m.name),
+    h('span', { class: 'small muted' }, m.status === 'invited' ? 'Invited · hasn\'t signed in yet' : m.id === me().id && m.email ? m.email : !m.hasEmail ? 'Plays on a phone set up with the family code' : m.admin ? 'Organizer' : 'Playing')),
+    r.admin && m.id !== me().id ? h('button', { class: 'btn quiet', onclick: async () => { if (!(await confirmSheet(`Remove ${m.name}?`, 'They\'ll be signed out and taken off the family list. Finished games stay.', 'Remove', true))) return; try { await api('remove', { id: m.id }); toast(`${m.name} removed`); family(); } catch (e) { toast('Couldn\'t remove: ' + e.message); } } }, 'Remove') : '')));
+  listBox.removeAttribute('aria-busy');
+  async function invite() {
+    const name = nm.value.trim(), email = em.value.trim().toLowerCase();
+    if (!name) { nm.focus(); toast('Type their name'); return; } if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { em.focus(); toast('Type their email address'); return; }
+    addBtn.disabled = true; let res; try { res = await api('invite', { name, email }); } catch (e) { addBtn.disabled = false; toast('Couldn\'t add them: ' + e.message); return; } addBtn.disabled = false;
+    if (!res.ok) { toast(res.reason === 'exists' ? `${res.name} already has that email` : 'Check the name and email'); return; }
+    const url = location.origin + location.pathname; const text = `Come play Daycrest Play with us! Open ${url} and sign in with ${email}.`;
+    openSheet('Added', h('div', { class: 'kick' }, 'Added to the family'), h('div', { class: 'q' }, `Now tell ${name}`), h('div', { class: 'muted', style: 'margin-bottom:12px' }, `Have them open Daycrest Play and sign in with ${email}. They'll get a code by email.`),
+      h('div', { class: 'acts' }, navigator.share ? h('button', { class: 'btn pri block', onclick: () => navigator.share({ title: 'Daycrest Play', text, url }).catch(() => {}) }, icon('share'), 'Send them the link') :
+        h('button', { class: 'btn pri block', onclick: () => navigator.clipboard?.writeText(text).then(() => toast('Copied. Paste it in a text to them.'), () => toast(url)) }, 'Copy an invite message'), h('button', { class: 'btn quiet block', onclick: closeSheet }, 'Done')));
+    nm.value = ''; em.value = ''; family();
+  }
+  async function rename() { const n = myName.value.trim(); if (!n) return; try { const x = await api('rename', { name: n }); const s = sess(); if (s) LS.set('session', { ...s, me: { ...s.me, name: x.name } }); LS.set('me', { ...me(), name: x.name }); toast('Saved'); family(); } catch (e) { toast('Couldn\'t save: ' + e.message); } }
+  async function signOut() { if (!(await confirmSheet('Sign out on this phone?', 'Your games stay. Sign in again with your email any time.', 'Sign out'))) return; try { await api('signout'); } catch (e) {} LS.set('session', null); LS.set('me', null); LS.set('gstate', null); saveSWConfig(); go('home'); }
+}
 function settings() {
   screen('Settings'); keyHandler = null;
-  const prefs = LS.get('prefs', { hour: 7, turns: true });
+  const prefs = LS.get('prefs', { hour: 7, turns: true, solved: true });
   const sw = (checked, label) => { const i = h('input', { type: 'checkbox', role: 'switch', 'aria-label': label }); i.checked = !!checked; return [h('label', { class: 'sw', style: 'margin:0' }, i, h('i', {})), i]; };
   const hour = h('select', { 'aria-label': 'Daily reminder time' }, Array.from({ length: 18 }, (_, i) => i + 5).map(x => h('option', { value: x, selected: x === prefs.hour }, `${x % 12 || 12}:00 ${x < 12 ? 'AM' : 'PM'}`)));
-  const [turnsSw, turns] = sw(prefs.turns, 'Ping me when it\'s my turn'); const [askSw, askOff] = sw(LS.get('askOff', false), 'Pause the quick questions');
+  const [turnsSw, turns] = sw(prefs.turns, 'Ping me when it\'s my turn'); const [solvedSw, solvedOn] = sw(prefs.solved !== false, 'Family puzzle news'); const [askSw, askOff] = sw(LS.get('askOff', false), 'Pause the quick questions');
   const sts = LS.get('wdStats', { played: 0, won: 0, streak: 0, max: 0 });
   const li = (title, sub, ctl) => h('div', { class: 'li' }, h('div', { class: 'lt' }, title, sub ? h('span', { class: 'small muted' }, sub) : ''), ctl || '');
-  const save = async () => { const p = { hour: +hour.value, turns: turns.checked }; LS.set('prefs', p); try { await api('prefs', { prefs: p }); toast('Saved'); } catch (e) { toast('Saved on this device'); } };
-  const pushOn = LS.get('pushOn', false); const m = me();
+  const save = async () => { const p = { hour: +hour.value, turns: turns.checked, solved: solvedOn.checked }; LS.set('prefs', p); try { await api('prefs', { prefs: p }); toast('Saved'); } catch (e) { toast('Saved on this device'); } };
+  const pushOn = LS.get('pushOn', false); const m = me(); const s = sess();
   const stat = (n, l) => h('div', {}, h('b', {}, n), h('span', {}, l));
+  const who = s ? `Signed in${s.email ? ' as ' + s.email : ''}` : fam() ? 'Connected with the family code' : 'Playing on this phone only';
   view.append(
     h('div', { class: 'sect' }, 'Player'),
-    h('div', { class: 'list' }, h('div', { class: 'li' }, h('div', { class: 'av' }, initials(m?.name)), h('div', { class: 'lt' }, h('b', {}, m?.name || 'Not set'), h('span', { class: 'small muted' }, fam() ? 'Connected to the family game' : 'Playing on this device only')),
-      h('button', { class: 'btn quiet', onclick: async () => { if (await confirmSheet('Switch player?', 'You\'ll pick who\'s playing on this device again. Your puzzle progress stays.', 'Switch')) { LS.set('me', null); setup(); } } }, 'Switch'))),
+    h('div', { class: 'list' }, h('div', { class: 'li' }, avatar(m?.id, m?.name), h('div', { class: 'lt' }, h('b', {}, m?.name || 'Not set'), h('span', { class: 'small muted' }, who)),
+      linked() ? h('button', { class: 'btn quiet', onclick: () => go('family') }, 'Family') : h('button', { class: 'btn quiet', onclick: () => { LS.set('me', null); go('home'); } }, 'Sign in')),
+      fam() && !s && linked() ? h('div', { class: 'li' }, h('button', { class: 'btn block pri', onclick: linkEmail }, icon('mail'), 'Add your email to sign in anywhere')) : ''),
     h('div', { class: 'sect' }, 'Notifications'),
     h('div', { class: 'list' },
       li('Daily reminder', 'When today\'s puzzles are ready', hour),
-      li('Your turn in Words', 'A ping when it\'s your move', turnsSw),
+      li('Your turn', 'A ping when it\'s your move in Words or chess', turnsSw),
+      li('Family puzzle news', 'When someone solves today\'s crossword or Wordle', solvedSw),
       h('div', { class: 'li' }, h('button', { class: 'btn block' + (pushOn ? '' : ' pri'), onclick: enablePush }, icon('bell'), pushOn ? 'Re-register this device' : 'Turn on notifications on this device'))),
     h('div', { class: 'sect' }, 'Quick questions'),
     h('div', { class: 'list' }, li('Pause the quick questions', 'They help Life OS learn what you like', askSw)),
     h('div', { class: 'sect' }, 'Wordle'),
     h('div', { class: 'list' }, h('div', { class: 'stats' }, stat(sts.played, 'Played'), stat(sts.played ? Math.round(sts.won / sts.played * 100) : 0, 'Win %'), stat(sts.streak, 'Streak'), stat(sts.max, 'Best'))),
-    h('div', { class: 'foot' }, 'Daycrest Play', h('br', {}), 'Word list from atebits/Words (MIT, via sindresorhus/word-list)'));
+    h('div', { class: 'foot' }, 'Daycrest Play', h('br', {}), 'Word list from atebits/Words (MIT, via sindresorhus/word-list)', h('br', {}), 'Chess pieces by Colin M.L. Burnett (GPLv2+)'));
   askOff.addEventListener('change', () => { LS.set('askOff', askOff.checked); toast(askOff.checked ? 'Questions paused' : 'Questions back on'); });
-  turns.addEventListener('change', save); hour.addEventListener('change', save);
+  turns.addEventListener('change', save); hour.addEventListener('change', save); solvedOn.addEventListener('change', save);
 }
 
 /* ---------------- router ---------------- */
-const routes = { home, crossword, wordle, words, settings };
+const routes = { home, crossword, wordle, words, chess: () => chessGame(), family, settings };
 async function go(name) {
   closeSheet.onclose = null; closeSheet(); clearInterval(crossword._t); view.classList.remove('solved');
   $('#btnSettings').style.visibility = ''; $('#btnHome').style.visibility = '';
   if (location.hash.slice(1) !== name) history.replaceState(null, '', '#' + name);
   if (!DAY && name !== 'home') await loadDay();
-  if (name.startsWith('crossword')) crossword(name.split('-')[1]); else (routes[name] || home)(); window.scrollTo(0, 0); }
-$('#btnHome').onclick = () => go('home'); $('#btnSettings').onclick = () => go('settings');
+  const [base, ...rest] = name.split('-'); const arg = rest.join('-');
+  if (base === 'crossword') crossword(arg); else if (base === 'words' && arg) words(arg); else if (base === 'chess' && arg) chessGame(arg); else (routes[name] || home)(); window.scrollTo(0, 0); }
+$('#btnHome').onclick = () => go(screen.back || 'home'); $('#btnSettings').onclick = () => go('settings');
 $('#btnSettings').replaceChildren(icon('gear')); $('#btnHome').replaceChildren(icon('crest'));
 window.addEventListener('hashchange', () => go(location.hash.slice(1) || 'home'));
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(saveSWConfig).catch(() => {});
