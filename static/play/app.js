@@ -11,8 +11,59 @@ const LS = { get(k, d) { try { const v = localStorage.getItem('dcp-' + k); retur
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const dec = s => atob(s).split('').reverse().join('');
 const view = $('#view');
-function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast._t); toast._t = setTimeout(() => t.hidden = true, ms); }
-function setTitle(s) { $('#ttl').textContent = s; }
+
+/* ---------------- icons (inline SVG, no network) ---------------- */
+const SV = 'xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
+const ICONS = {
+  crest: `<svg ${SV}><path d="M12 2.5 20 7v10l-8 4.5L4 17V7z" fill="currentColor" stroke="none" opacity=".18"/><path d="M12 2.5 20 7v10l-8 4.5L4 17V7z"/><path d="M8.5 13.5 12 7l3.5 6.5M9.6 11.5h4.8"/></svg>`,
+  back: `<svg ${SV}><path d="M15 5l-7 7 7 7"/></svg>`,
+  gear: `<svg ${SV}><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>`,
+  chev: `<svg ${SV}><path d="M9 5l7 7-7 7"/></svg>`,
+  left: `<svg ${SV}><path d="M15 5l-7 7 7 7"/></svg>`,
+  grid: `<svg ${SV} stroke-width="1.6"><rect x="3.5" y="3.5" width="17" height="17" rx="1.5"/><path d="M9.2 3.5v17M14.8 3.5v17M3.5 9.2h17M3.5 14.8h17"/><rect x="9.2" y="3.5" width="5.6" height="5.7" fill="currentColor" stroke="none"/><rect x="14.8" y="14.8" width="5.7" height="5.7" fill="currentColor" stroke="none"/><rect x="3.5" y="14.8" width="5.7" height="5.7" fill="currentColor" stroke="none" opacity=".45"/></svg>`,
+  paper: `<svg ${SV} stroke-width="1.7"><path d="M5 4h12a2 2 0 0 1 2 2v13a1 1 0 0 0 1 1H6a2 2 0 0 1-2-2V5a1 1 0 0 1 1-1z"/><path d="M19 8h1.5V19a1 1 0 0 1-1 1"/><path d="M7.5 8h8M7.5 11.5h3.5M7.5 15h3.5"/><rect x="13" y="11" width="3" height="4.5" fill="currentColor" stroke="none"/></svg>`,
+  mini: `<svg ${SV} stroke-width="1.7"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M12 5v14M5 12h14"/><rect x="12" y="12" width="7" height="7" fill="currentColor" stroke="none" opacity=".9"/></svg>`,
+  tiles: `<svg ${SV} stroke-width="0"><rect x="2.5" y="8" width="5.6" height="5.6" rx="1.2" fill="currentColor"/><rect x="9.2" y="8" width="5.6" height="5.6" rx="1.2" fill="currentColor" opacity=".55"/><rect x="15.9" y="8" width="5.6" height="5.6" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="2.5" y="14.8" width="5.6" height="5.6" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.6" opacity=".6"/><rect x="9.2" y="14.8" width="5.6" height="5.6" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.6" opacity=".6"/><rect x="15.9" y="14.8" width="5.6" height="5.6" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.6" opacity=".6"/><rect x="2.5" y="1.2" width="5.6" height="5.6" rx="1.2" fill="currentColor" opacity=".55"/><rect x="9.2" y="1.2" width="5.6" height="5.6" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.6" opacity=".6"/><rect x="15.9" y="1.2" width="5.6" height="5.6" rx="1.2" fill="currentColor"/></svg>`,
+  words: `<svg ${SV} stroke-width="0"><rect x="3" y="3" width="11" height="11" rx="2" fill="currentColor"/><text x="8.5" y="12" text-anchor="middle" font-size="9" font-weight="800" font-family="system-ui,sans-serif" fill="#8c3a2e">W</text><rect x="10" y="10" width="11" height="11" rx="2" fill="currentColor" opacity=".7"/><text x="15.5" y="19" text-anchor="middle" font-size="9" font-weight="800" font-family="system-ui,sans-serif" fill="#8c3a2e">D</text></svg>`,
+  check: `<svg ${SV} stroke-width="2.6"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`,
+  clock: `<svg ${SV}><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>`,
+  trophy: `<svg ${SV}><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20h7M10 17h4"/></svg>`,
+  bell: `<svg ${SV}><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>`,
+  spark: `<svg ${SV}><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/></svg>`,
+  info: `<svg ${SV}><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.5"/></svg>`,
+  zoom: `<svg ${SV}><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5M8 10.5h5M10.5 8v5"/></svg>`,
+  bksp: `<svg ${SV}><path d="M9 5h11v14H9l-6-7z"/><path d="M12.5 9.5l5 5M17.5 9.5l-5 5"/></svg>`,
+  share: `<svg ${SV}><path d="M12 15V3.5M7.5 8 12 3.5 16.5 8"/><path d="M5 12v7a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-7"/></svg>`,
+  moon: `<svg ${SV}><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>`
+};
+const icon = (name, cls) => { const t = document.createElement('template'); t.innerHTML = ICONS[name] || ''; const s = t.content.firstChild; if (s && cls) s.setAttribute('class', cls); return s; };
+
+/* ---------------- chrome: title, toast, sheets, screen transitions ---------------- */
+function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), ms); }
+function setTitle(s) { $('#ttl').textContent = s; document.title = s === 'Daycrest Play' ? s : `${s} · Daycrest Play`; }
+let navTok = 0;
+function screen(title, isHome = false) {   // start a fresh screen with a gentle entrance
+  setTitle(title); view.innerHTML = ''; view.classList.remove('enter'); void view.offsetWidth; view.classList.add('enter');
+  const b = $('#btnHome'); b.replaceChildren(icon(isHome ? 'crest' : 'back')); b.setAttribute('aria-label', isHome ? 'Daycrest Play home' : 'Back to today\'s puzzles');
+  document.body.classList.remove('haskb'); return ++navTok;
+}
+function openSheet(label, ...kids) {
+  const sh = $('#sheet'); sh.replaceChildren(h('div', { class: 'grab' }), ...kids); sh.setAttribute('aria-label', label || 'Panel');
+  sh.scrollTop = 0; requestAnimationFrame(() => { sh.classList.add('show'); $('#scrim').classList.add('show'); });
+  const f = sh.querySelector('textarea,input'); if (f) setTimeout(() => f.focus({ preventScroll: true }), 320);
+}
+function closeSheet() { $('#sheet').classList.remove('show'); $('#scrim').classList.remove('show'); if (closeSheet.onclose) { const f = closeSheet.onclose; closeSheet.onclose = null; f(); } }
+$('#scrim').addEventListener('click', closeSheet);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#sheet').classList.contains('show')) closeSheet(); });
+function confirmSheet(title, body, yes, danger = false) {   // in-app replacement for window.confirm
+  return new Promise(res => { let done = false; const fin = v => { if (done) return; done = true; closeSheet.onclose = null; closeSheet(); res(v); };
+    closeSheet.onclose = () => { if (!done) { done = true; res(false); } };
+    openSheet(title, h('div', { class: 'q' }, title), body ? h('div', { class: 'muted' }, body) : null,
+      h('div', { class: 'acts' }, h('button', { class: 'btn', onclick: () => fin(false) }, 'Cancel'), h('button', { class: 'btn pri' + (danger ? ' danger' : ''), onclick: () => fin(true) }, yes))); });
+}
+const greet = () => { const hr = new Date().getHours(); return hr < 5 ? 'Up late' : hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening'; };
+const initials = n => String(n || '?').trim().slice(0, 1).toUpperCase();
+const longDate = iso => new Date(iso + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
 
 /* ---------------- identity + backend ---------------- */
 const me = () => LS.get('me', null);            // {id, name}
@@ -67,76 +118,101 @@ function nextQuestion() {
 }
 function ask(context, q = nextQuestion()) {
   if (!q || LS.get('askOff', false)) return;
-  const sh = $('#sheet'); sh.innerHTML = ''; let picked = new Set();
-  const done = (answer) => { const a = LS.get('asked', {}); a[q.id] = 1; LS.set('asked', a); if (answer != null) logEvent('answer', { qid: q.id, q: q.q, answer, context }); sh.hidden = true; };
-  sh.append(h('div', { class: 'small muted' }, 'Quick question · helps tailor tomorrow'), h('div', { class: 'q' }, q.q));
+  const picked = new Set();
+  const done = (answer) => { const a = LS.get('asked', {}); a[q.id] = 1; LS.set('asked', a); if (answer != null) { logEvent('answer', { qid: q.id, q: q.q, answer, context }); toast('Thanks. Noted for tomorrow.'); } closeSheet(); };
+  const head = [h('div', { class: 'kick' }, 'Quick question'), h('div', { class: 'q' }, q.q)];
   if (q.kind === 'text') {
-    const ta = h('textarea', { rows: 2, placeholder: 'Type anything…' }); sh.append(ta, h('div', { class: 'row', style: 'margin-top:8px' },
-      h('button', { class: 'btn pri', onclick: () => done(ta.value.trim() || null) }, 'Send'), h('button', { class: 'btn', onclick: () => done(null) }, 'Skip')));
+    const ta = h('textarea', { rows: 3, placeholder: 'Type anything…', 'aria-label': q.q });
+    openSheet('Quick question', ...head, ta, h('div', { class: 'acts' }, h('button', { class: 'btn', onclick: () => done(null) }, 'Skip'), h('button', { class: 'btn pri', onclick: () => done(ta.value.trim() || null) }, 'Send')));
   } else {
-    const chips = h('div', { class: 'chips' }, (q.options || []).map(o => h('button', { class: 'chip', onclick: (e) => {
-      if (q.multi) { picked.has(o) ? picked.delete(o) : picked.add(o); e.target.classList.toggle('on'); } else done(o); } }, o)));
-    sh.append(chips, h('div', { class: 'row' }, q.multi ? h('button', { class: 'btn pri', onclick: () => done([...picked]) }, 'Send') : null,
-      h('button', { class: 'btn', onclick: () => done(null) }, 'Skip')));
+    const chips = h('div', { class: 'chips' }, (q.options || []).map(o => h('button', { class: 'chip', 'aria-pressed': 'false', onclick: (e) => {
+      if (q.multi) { picked.has(o) ? picked.delete(o) : picked.add(o); e.currentTarget.classList.toggle('on'); e.currentTarget.setAttribute('aria-pressed', String(picked.has(o))); } else done(o); } }, o)));
+    openSheet('Quick question', ...head, chips, h('div', { class: 'acts' }, h('button', { class: 'btn', onclick: () => done(null) }, 'Skip'), q.multi ? h('button', { class: 'btn pri', onclick: () => done([...picked]) }, 'Send') : null));
   }
-  sh.hidden = false;
 }
 function rateGame(game, extra = {}) {
-  const sh = $('#sheet'); sh.innerHTML = ''; const ans = {};
-  const row = (key, label, opts) => h('div', {}, h('div', { class: 'q', style: 'margin-top:8px' }, label),
-    h('div', { class: 'chips' }, opts.map(o => h('button', { class: 'chip', onclick: (e) => { ans[key] = o; e.target.parentNode.querySelectorAll('.chip').forEach(c => c.classList.remove('on')); e.target.classList.add('on'); } }, o))));
-  sh.append(h('div', { class: 'small muted' }, `Rate today's ${game}`),
-    row('difficulty', 'Difficulty', ['Too easy', 'Just right', 'Too hard']),
-    row('fun', 'Fun', ['1', '2', '3', '4', '5']),
-    h('label', {}, 'Anything to change?'), h('textarea', { rows: 2, id: 'rgNote' }),
-    h('div', { class: 'row', style: 'margin-top:8px' }, h('button', { class: 'btn pri', onclick: () => { ans.note = $('#rgNote').value.trim(); logEvent('rate', { game, ...ans, ...extra }); sh.hidden = true; toast('Thanks! Tomorrow gets tuned to that.'); } }, 'Send'),
-      h('button', { class: 'btn', onclick: () => sh.hidden = true }, 'Skip')));
-  sh.hidden = false;
+  const ans = {};
+  const row = (key, label, opts) => [h('div', { class: 'q sm' }, label),
+    h('div', { class: 'chips', role: 'group', 'aria-label': label }, opts.map(o => h('button', { class: 'chip', onclick: (e) => { ans[key] = o; e.currentTarget.parentNode.querySelectorAll('.chip').forEach(c => c.classList.remove('on')); e.currentTarget.classList.add('on'); } }, o)))];
+  const note = h('textarea', { rows: 2, id: 'rgNote', placeholder: 'Optional' });
+  openSheet('Rate today\'s ' + game, h('div', { class: 'kick' }, 'How was it?'), h('div', { class: 'q' }, `Rate today's ${game === 'wordle' ? 'Wordle' : game}`),
+    ...row('difficulty', 'Difficulty', ['Too easy', 'Just right', 'Too hard']),
+    ...row('fun', 'Fun', ['1', '2', '3', '4', '5']),
+    h('div', { class: 'q sm' }, 'Anything to change?'), note,
+    h('div', { class: 'acts' }, h('button', { class: 'btn', onclick: closeSheet }, 'Skip'),
+      h('button', { class: 'btn pri', onclick: () => { ans.note = note.value.trim(); logEvent('rate', { game, ...ans, ...extra }); closeSheet(); toast('Thanks! Tomorrow gets tuned to that.'); } }, 'Send')));
 }
 
 /* ---------------- on-screen keyboard ---------------- */
 function keyboard(onKey, colors = {}) {
   const rows = ['QWERTYUIOP', 'ASDFGHJKL', '⏎ZXCVBNM⌫'];
-  const kb = h('div', { class: 'kb' }, rows.map(r => h('div', { class: 'kr' }, [...r].map(k => {
-    const b = h('button', { class: (k === '⏎' || k === '⌫') ? 'wide' : '', 'data-k': k, onpointerdown: (e) => { e.preventDefault(); onKey(k === '⏎' ? 'Enter' : k === '⌫' ? 'Backspace' : k); } }, k === '⏎' ? 'ENTER' : k);
+  const kb = h('div', { class: 'kb', role: 'group', 'aria-label': 'Keyboard' }, rows.map(r => h('div', { class: 'kr' }, [...r].map(k => {
+    const b = h('button', { class: (k === '⏎' || k === '⌫') ? 'wide' : '', 'data-k': k, 'aria-label': k === '⏎' ? 'Enter' : k === '⌫' ? 'Delete letter' : k, onpointerdown: (e) => { e.preventDefault(); onKey(k === '⏎' ? 'Enter' : k === '⌫' ? 'Backspace' : k); } }, k === '⏎' ? 'ENTER' : k === '⌫' ? icon('bksp') : k);
     if (colors[k]) b.classList.add(colors[k]); return b; }))));
+  document.body.classList.add('haskb');
   return kb;
 }
 let keyHandler = null;
-document.addEventListener('keydown', e => { if (!keyHandler || e.metaKey || e.ctrlKey || e.altKey) return; if (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return; keyHandler(e); });
+document.addEventListener('keydown', e => { if (!keyHandler || e.metaKey || e.ctrlKey || e.altKey) return; if ($('#sheet').classList.contains('show')) return; if (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return; keyHandler(e); });
 
 /* ---------------- HOME ---------------- */
+function gameCard({ ic, tone, title, sub, status, onclick, off }) {
+  return h('button', { class: 'card game' + (off ? ' off' : ''), onclick: off ? null : onclick, 'aria-disabled': off ? 'true' : null, type: 'button' },
+    h('div', { class: 'gi ' + tone + (off ? ' dim' : '') }, icon(ic)), h('div', { class: 'meta' }, h('b', {}, title), h('div', { class: 'small muted' }, sub)),
+    status || (off ? null : icon('chev', 'chev')));
+}
+const skCard = () => h('div', { class: 'card game off', 'aria-hidden': 'true' }, h('div', { class: 'sk', style: 'width:48px;height:48px;border-radius:14px' }),
+  h('div', { class: 'meta' }, h('div', { class: 'sk', style: 'height:14px;width:55%' }), h('div', { class: 'sk', style: 'height:11px;width:35%;margin-top:8px' })));
 async function home() {
-  keyHandler = null; setTitle('Daycrest Play'); view.innerHTML = '';
+  keyHandler = null; const tok = screen('Daycrest Play', true);
   if (!me()) return setup();
-  await loadDay();
-  const d = today(); const ws = LS.get('wd-' + d, {});
-  let words = null; try { if (CONFIG.backend) words = (await api('state')); } catch (e) {}
+  const hero = h('div', { class: 'hero' }, h('div', { class: 'date' }, new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })),
+    h('h1', {}, `${greet()}, ${me().name}`), h('div', { class: 'sub' }, 'Your daily puzzles'));
+  const list = h('div', { 'aria-busy': 'true' }, h('div', { class: 'sect' }, 'Today\'s puzzles'), skCard(), skCard(), skCard());
+  view.append(hero, list);
+  await loadDay(); if (tok !== navTok) return;
+  const d = today(); const ws = DAY && DAY.wordle ? LS.get('wd-' + DAY.date, {}) : LS.get('wd-' + d, {});
+  let words = null; try { if (CONFIG.backend && fam()) words = (await api('state')); } catch (e) {}
+  if (tok !== navTok) return;
   const g = words && words.game; const myTurn = g && !g.over && g.turn === me().id;
-  view.append(h('div', { class: 'small muted' }, new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }), ' · playing as ', h('b', {}, me().name)),
-    ...(XWS().length ? XWS().map(x => { const xs2 = LS.get(xwKey(x.id), {}); return h('div', { class: 'card game', onclick: () => go('crossword-' + x.id) }, h('div', { class: 'em' }, x.id === 'mini' ? '🔲' : (x.id === 'classic' ? '📰' : '✏️')), h('div', { class: 'meta' }, h('b', {}, x.name || 'Crossword'), h('div', { class: 'small muted' }, x.title || '')), xs2.solved ? h('span', { class: 'pill go' }, xs2.revealed ? 'Revealed' : 'Solved') : null); })
-      : [h('div', { class: 'card game' }, h('div', { class: 'em' }, '✏️'), h('div', { class: 'meta' }, h('b', {}, 'Crosswords'), h('div', { class: 'small muted' }, 'Today\'s puzzles aren\'t posted yet')))]),
-    h('div', { class: 'card game', onclick: () => go('wordle') }, h('div', { class: 'em' }, '🟩'), h('div', { class: 'meta' }, h('b', {}, 'Daycrest Wordle'), h('div', { class: 'small muted' }, 'Six tries, five letters')),
-      ws.done ? h('span', { class: 'pill go' }, ws.won ? `${ws.rows.length}/6` : 'X/6') : null),
-    h('div', { class: 'card game', onclick: () => go('words') }, h('div', { class: 'em' }, '🔤'), h('div', { class: 'meta' }, h('b', {}, 'Daycrest Words'), h('div', { class: 'small muted' }, g ? (g.over ? 'Game over · start a new one' : (myTurn ? 'Your turn!' : `Waiting on ${nameOf(g.turn)}`)) : (CONFIG.backend ? 'Start a game' : 'Needs the family backend'))),
-      myTurn ? h('span', { class: 'pill go' }, 'Your turn') : null));
-  if (words && words.today) {
-    const t = words.today; const rows = Object.entries(t).map(([pid, r]) => h('div', { class: 'small' }, h('b', {}, nameOf(pid)), ': ', [r.crossword ? `crossword ${r.crossword}` : null, r.wordle ? `Wordle ${r.wordle}` : null].filter(Boolean).join(' · ') || '—'));
-    view.append(h('div', { class: 'card' }, h('div', { class: 'q' }, 'Today on the board'), rows));
+  const XI = { daycrest: ['grid', 'green'], classic: ['paper', 'ink'], mini: ['mini', 'blue'] };
+  let total = 0, solved = 0;
+  const xwCards = XWS().map(x => { const s = LS.get(xwKey(x.id), {}); total++; if (s.solved) solved++; const [ic, tone] = XI[x.id] || ['grid', 'green'];
+    return gameCard({ ic, tone, title: x.name || 'Crossword', sub: x.title || '', onclick: () => go('crossword-' + x.id),
+      status: s.solved ? h('span', { class: 'pill go' }, icon('check'), s.revealed ? 'Revealed' : (s.secs ? fmt(s.secs) : 'Solved')) : null }); });
+  if (DAY && DAY.wordle) { total++; if (ws.done) solved++; }
+  list.replaceChildren(h('div', { class: 'sect' }, 'Today\'s puzzles'),
+    ...(xwCards.length ? xwCards : [gameCard({ ic: 'grid', tone: 'green', title: 'Crosswords', sub: 'Today\'s puzzles aren\'t posted yet', off: true })]),
+    DAY && DAY.wordle ? gameCard({ ic: 'tiles', tone: 'gold', title: 'Daycrest Wordle', sub: DAY.wordle.hint ? `Theme: ${DAY.wordle.hint}` : 'Six tries, five letters', onclick: () => go('wordle'),
+      status: ws.done ? h('span', { class: 'pill go' }, ws.won ? `${ws.rows.length}/6` : 'X/6') : null })
+      : gameCard({ ic: 'tiles', tone: 'gold', title: 'Daycrest Wordle', sub: 'Today\'s word isn\'t posted yet', off: true }),
+    h('div', { class: 'sect' }, 'Two-player'),
+    gameCard({ ic: 'words', tone: 'wine', title: 'Daycrest Words', sub: g ? (g.over ? 'Game over · start a new one' : (myTurn ? `Your move against ${other()?.name || 'your partner'}` : `Waiting on ${nameOf(g.turn)}`)) : (CONFIG.backend ? 'Start a game' : 'Needs the family connection'),
+      onclick: () => go('words'), status: myTurn ? h('span', { class: 'pill turn' }, 'Your turn') : null }));
+  list.removeAttribute('aria-busy');
+  if (DAY && DAY.date !== d) list.insertBefore(h('div', { class: 'note' }, icon('info'), `Today's puzzles aren't out yet. Showing the latest set, from ${longDate(DAY.date)}.`), list.children[1]);
+  $('.sub', hero).textContent = !total ? 'New puzzles come with the morning pages' : solved === total ? `All ${total} solved. Nicely done.` : `${solved} of ${total} solved`;
+  if (words && words.today && Object.keys(words.today).length) {
+    const t = words.today; const players = fam()?.players || Object.keys(t).map(id => ({ id, name: id }));
+    view.append(h('div', { class: 'sect' }, 'Today on the board'), h('div', { class: 'card' }, h('div', { class: 'board-today' }, players.map((p, i) => { const r = t[p.id] || {};
+      const bits = [r.crossword ? ['Crossword ', r.crossword] : null, r.wordle ? ['Wordle ', r.wordle] : null].filter(Boolean);
+      return h('div', { class: 'who' }, h('div', { class: 'av' + (i ? ' b' : '') }, initials(p.name)), h('div', { class: 'res' }, h('b', {}, p.name), ' · ',
+        bits.length ? bits.map(([k, v], j) => [j ? ' · ' : '', k, h('b', {}, v)]).flat() : 'not yet')); }))));
   }
-  view.append(h('div', { class: 'card' }, h('div', { class: 'q' }, 'Teach the system'), h('div', { class: 'small muted' }, 'Answers shape tomorrow\'s crossword, Wordle word and questions.'),
-    h('div', { class: 'row', style: 'margin-top:8px' }, h('button', { class: 'btn', onclick: () => ask('home') }, 'Answer a question'), h('button', { class: 'btn', onclick: () => ask('home', { id: 'free-' + Date.now(), q: 'Tell the system something you love (a band, show, food, hobby…)', kind: 'text' }) }, 'Tell it something'))));
-  if (!LS.get('pushOn', false) && 'Notification' in window) view.append(h('div', { class: 'card' }, h('div', { class: 'q' }, 'Notifications'), h('div', { class: 'small muted' }, 'A daily reminder plus a ping when it\'s your turn.' + (isIOS() && !standalone() ? ' On iPhone: Share → Add to Home Screen first, then open it from there.' : '')),
-    h('button', { class: 'btn pri', style: 'margin-top:8px', onclick: enablePush }, 'Turn on notifications')));
+  view.append(h('div', { class: 'sect' }, 'Shape tomorrow'), h('div', { class: 'card' }, h('div', { class: 'q' }, 'Teach the system'), h('div', { class: 'small muted', style: 'margin-top:2px' }, 'Your answers shape tomorrow\'s crossword, Wordle word and questions.'),
+    h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { class: 'btn', onclick: () => ask('home') }, 'Answer a question'), h('button', { class: 'btn', onclick: () => ask('home', { id: 'free-' + Date.now(), q: 'Tell the system something you love (a band, show, food, hobby…)', kind: 'text' }) }, 'Tell it something'))));
+  if (!LS.get('pushOn', false) && 'Notification' in window) view.append(h('div', { class: 'card' }, h('div', { class: 'row', style: 'flex-wrap:nowrap;align-items:flex-start;gap:12px' }, h('div', { class: 'gi green', style: 'width:40px;height:40px;border-radius:12px' }, icon('bell')),
+    h('div', {}, h('div', { class: 'q' }, 'Notifications'), h('div', { class: 'small muted' }, 'A daily reminder plus a ping when it\'s your turn.' + (isIOS() && !standalone() ? ' On iPhone: Share → Add to Home Screen first, then open it from there.' : '')))),
+    h('button', { class: 'btn pri block', style: 'margin-top:12px', onclick: enablePush }, 'Turn on notifications')));
   flushOutbox();
 }
 
 /* ---------------- CROSSWORD ---------------- */
 function crossword(id) {
-  view.innerHTML = '';
   const all = XWS(); const X = all.find(x => x.id === id) || all[0];
-  if (!X) { view.append(h('div', { class: 'card' }, 'Today\'s crossword isn\'t posted yet. It goes up with the morning pages.')); return; }
-  const R = X.R, C = X.C, S = dec(X.s), key = xwKey(X.id); setTitle(X.name || 'Crossword');
+  screen(X ? (X.name || 'Crossword') : 'Crossword');
+  if (!X) { view.append(h('div', { class: 'card center' }, icon('grid'), h('h2', {}, 'Not posted yet'), h('div', { class: 'muted' }, 'Today\'s crossword goes up with the morning pages.'))); return; }
+  const R = X.R, C = X.C, S = dec(X.s), key = xwKey(X.id);
   const st = LS.get(key, { fill: {}, t0: Date.now(), solved: false, votes: {} }); if (!st.t0) st.t0 = Date.now();
   const open = (r, c) => r >= 0 && c >= 0 && r < R && c < C && S[r * C + c] !== '.';
   const sol = (r, c) => S[r * C + c];
@@ -145,34 +221,37 @@ function crossword(id) {
   const numAt = (r, c) => X.n[r + ',' + c];
   const clueOf = (w, d) => { const n = numAt(w[0][0], w[0][1]); const x = X.cl[d].find(q => q[0] == n); return { n, d, t: x ? x[1] : '', L: w.length }; };
   const allWords = []; ['A', 'D'].forEach(d => X.cl[d].forEach(([n]) => { const k = Object.keys(X.n).find(k => X.n[k] == n); if (!k) return; const [r, c] = k.split(',').map(Number); const w = wordAt(r, c, d); if (w) allWords.push({ d, n, w }); }));
-  const cell = Math.min(64, Math.max(16, Math.floor(Math.min(Math.min(window.innerWidth - 28, 520) / C, (window.innerHeight - 340) / R))));
+  const cell = Math.min(60, Math.max(16, Math.floor(Math.min(Math.min(window.innerWidth - 40, 560) / C, (window.innerHeight - 360) / R))));
   const dense = [...S].filter(ch => ch !== '.').length / (R * C) > 0.6;
-  const grid = h('div', { class: 'xw' + (dense ? ' dense' : ''), style: `grid-template-columns:repeat(${C},${cell}px);grid-auto-rows:${cell}px;font-size:${Math.round(cell * .55)}px` });
+  const grid = h('div', { class: 'xw' + (dense ? ' dense' : ''), role: 'grid', 'aria-label': `${X.name || 'Crossword'}, ${R} by ${C}`, style: `grid-template-columns:repeat(${C},${cell}px);grid-auto-rows:${cell}px;font-size:${Math.round(cell * .56)}px` });
   const els = [];
   for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
     const e = h('div', { class: 'c' + (open(r, c) ? '' : ' b') }); if (open(r, c)) { const n = numAt(r, c); if (n) e.append(h('span', { class: 'n' }, n)); e.append(h('span', { class: 'v' }, st.fill[r + ',' + c] || ''));
       e.addEventListener('click', () => { if (pos && pos[0] === r && pos[1] === c) { const o = dir === 'A' ? 'D' : 'A'; if (wordAt(r, c, o)) dir = o; } else { pos = [r, c]; if (!wordAt(r, c, dir)) dir = dir === 'A' ? 'D' : 'A'; } paint(); }); }
     els.push(e); grid.append(e);
   }
-  const bar = h('div', { class: 'cluebar' }, h('button', { onclick: () => jump(-1), 'aria-label': 'previous clue' }, '‹'), h('div', { class: 't', onclick: () => { const o = dir === 'A' ? 'D' : 'A'; if (pos && wordAt(pos[0], pos[1], o)) { dir = o; paint(); } } }, 'Tap a square to start'), h('button', { onclick: () => jump(1), 'aria-label': 'next clue' }, '›'));
+  const clueText = h('div', { class: 't', role: 'button', tabindex: '0', 'aria-live': 'polite', onclick: () => { const o = dir === 'A' ? 'D' : 'A'; if (pos && wordAt(pos[0], pos[1], o)) { dir = o; paint(); } } }, 'Tap a square to start');
+  const bar = h('div', { class: 'cluebar' }, h('button', { onclick: () => jump(-1), 'aria-label': 'Previous clue' }, icon('left')), clueText, h('button', { onclick: () => jump(1), 'aria-label': 'Next clue' }, icon('chev')));
   const list = h('div', { class: 'cluelist' });
-  const tools = h('div', { class: 'row', style: 'justify-content:center;margin:6px 0' }, h('button', { class: 'btn', onclick: check }, 'Check'), h('span', { class: 'small muted', id: 'xwTime' }, ''),
-    h('button', { class: 'btn', id: 'xwRev', onclick: reveal }, 'Reveal'));
+  const timer = h('span', { class: 'timer', id: 'xwTime', 'aria-label': 'Time' }, icon('clock'), h('span', {}, ''));
+  const tools = h('div', { class: 'tools' }, h('button', { class: 'btn', onclick: check }, 'Check'), timer, h('button', { class: 'btn', id: 'xwRev', onclick: reveal }, 'Reveal'));
+  const voteLbl = { up: 'Good clue', down: 'Weak clue', hard: 'Too hard' };
   ['A', 'D'].forEach(d => { list.append(h('h3', {}, d === 'A' ? 'Across' : 'Down')); X.cl[d].forEach(([n, t, L]) => {
-    const vid = n + d; const vb = (v, lab) => h('button', { class: (st.votes[vid] === v ? 'on' : ''), onclick: (e) => { st.votes[vid] = v; LS.set(key, st); e.target.parentNode.querySelectorAll('button').forEach(b => b.classList.remove('on')); e.target.classList.add('on'); logEvent('vote', { game: 'crossword', id: X.id, clue: vid, text: t, answer: answerOf(d, n), vote: v }); } }, lab);
-    list.append(h('div', { class: 'cl', id: 'cl' + vid }, h('div', { class: 'tx', onclick: () => { const w = allWords.find(x => x.d === d && x.n == n); if (w) { dir = d; pos = w.w[0]; paint(); window.scrollTo({ top: 0, behavior: 'smooth' }); } } }, `${n}. ${t} (${L})`),
+    const vid = n + d; const vb = (v, lab) => h('button', { class: (st.votes[vid] === v ? 'on' : ''), 'aria-label': voteLbl[v], title: voteLbl[v], onclick: (e) => { st.votes[vid] = v; LS.set(key, st); e.currentTarget.parentNode.querySelectorAll('button').forEach(b => b.classList.remove('on')); e.currentTarget.classList.add('on'); logEvent('vote', { game: 'crossword', id: X.id, clue: vid, text: t, answer: answerOf(d, n), vote: v }); } }, lab);
+    list.append(h('div', { class: 'cl', id: 'cl' + vid }, h('div', { class: 'tx', onclick: () => { const w = allWords.find(x => x.d === d && x.n == n); if (w) { dir = d; pos = w.w[0]; paint(); window.scrollTo({ top: 0, behavior: 'smooth' }); } } }, h('span', { class: 'num' }, n), `${t} (${L})`),
       h('div', { class: 'vote' }, vb('up', '👍'), vb('down', '👎'), vb('hard', '🤯'))));
   }); });
   const answerOf = (d, n) => { const w = allWords.find(x => x.d === d && x.n == n); return w ? w.w.map(([r, c]) => sol(r, c)).join('') : ''; };
+  const banner = () => h('div', { class: 'banner', role: 'status' }, icon('trophy'), h('div', {}, h('b', {}, st.revealed ? 'Answers revealed' : `Solved in ${fmt(st.secs || 0)}`), h('div', { class: 'small' }, 'Rate any clue below with 👍 👎 or 🤯.')));
   const kb = keyboard(k => type(k));
-  view.append(bar, h('div', { class: 'xw-wrap' }, grid), tools, list, h('div', { style: 'height:12px' }), kb);
-  if (st.solved) view.classList.add('solved'); else view.classList.remove('solved');
+  view.append(st.solved ? banner() : '', bar, h('div', { class: 'xw-wrap' }, grid), tools, list, h('div', { style: 'height:12px' }), kb);
+  if (st.solved) { view.classList.add('solved'); document.body.classList.remove('haskb'); } else view.classList.remove('solved');
   function v(r, c) { return st.fill[r + ',' + c] || ''; }
-  function set(r, c, ch) { st.fill[r + ',' + c] = ch; els[r * C + c].querySelector('.v').textContent = ch; LS.set(key, st); }
+  function set(r, c, ch) { st.fill[r + ',' + c] = ch; const e = els[r * C + c]; e.querySelector('.v').textContent = ch; if (ch) { e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); } LS.set(key, st); }
   function paint() {
     els.forEach(e => e.classList.remove('cur', 'w')); list.querySelectorAll('.cl').forEach(e => e.classList.remove('on'));
     allWords.forEach(({ d, n, w }) => { const el = $('#cl' + n + d, list); if (el) el.classList.toggle('done', w.every(([r, c]) => v(r, c))); });
-    if (!pos) return; const w = wordAt(pos[0], pos[1], dir); if (w) { w.forEach(([r, c]) => els[r * C + c].classList.add('w')); const q = clueOf(w, dir); $('.t', bar).textContent = `${q.n}${dir} · ${q.t} (${q.L})`; const el = $('#cl' + q.n + dir, list); if (el) el.classList.add('on'); }
+    if (!pos) return; const w = wordAt(pos[0], pos[1], dir); if (w) { w.forEach(([r, c]) => els[r * C + c].classList.add('w')); const q = clueOf(w, dir); clueText.replaceChildren(h('span', { class: 'num' }, `${q.n} ${dir === 'A' ? 'Across' : 'Down'}`), `${q.t} (${q.L})`); const el = $('#cl' + q.n + dir, list); if (el) el.classList.add('on'); }
     els[pos[0] * C + pos[1]].classList.add('cur');
   }
   function step(k) { const [dr, dc] = dir === 'A' ? [0, 1] : [1, 0]; const r = pos[0] + dr * k, c = pos[1] + dc * k; if (open(r, c)) { pos = [r, c]; return true; } return false; }
@@ -184,19 +263,22 @@ function crossword(id) {
     if (/^[A-Z]$/.test(k)) { const wasWord = wordAt(pos[0], pos[1], dir); set(pos[0], pos[1], k); if (!step(1)) { /* end of word */ } paint(); afterLetter(wasWord); }
   }
   function afterLetter(w) {
-    if (w && w.every(([r, c]) => v(r, c))) { const right = w.every(([r, c]) => v(r, c) === sol(r, c)); if (right && !st['done' + w[0]]) { st['done' + w[0]] = 1; LS.set(key, st); } }
+    if (w && w.every(([r, c]) => v(r, c))) { const right = w.every(([r, c]) => v(r, c) === sol(r, c)); if (right && !st['done' + w[0]]) { st['done' + w[0]] = 1; LS.set(key, st); w.forEach(([r, c]) => { const e = els[r * C + c]; e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash'); }); } }
     const full = allWords.every(({ w }) => w.every(([r, c]) => v(r, c)));
     if (full) { const ok = allWords.every(({ w }) => w.every(([r, c]) => v(r, c) === sol(r, c)));
-      if (ok && !st.solved) { st.solved = true; st.secs = Math.round((Date.now() - st.t0) / 1000); LS.set(key, st); view.classList.add('solved'); const tm = fmt(st.secs);
-        logEvent('solved', { game: 'crossword', id: X.id, name: X.name, secs: st.secs, time: tm }); toast(`Solved in ${tm}! Vote on clues below (👍 👎 🤯).`, 4000); setTimeout(() => rateGame(X.name || 'crossword', { id: X.id, secs: st.secs }), 1200); }
+      if (ok && !st.solved) { st.solved = true; st.secs = Math.round((Date.now() - st.t0) / 1000); LS.set(key, st); view.classList.add('solved'); document.body.classList.remove('haskb'); const tm = fmt(st.secs);
+        view.prepend(banner()); window.scrollTo({ top: 0, behavior: 'smooth' });
+        logEvent('solved', { game: 'crossword', id: X.id, name: X.name, secs: st.secs, time: tm }); toast(`Solved in ${tm}! Vote on clues below (👍 👎 🤯).`, 4000); setTimeout(() => rateGame(X.name || 'crossword', { id: X.id, secs: st.secs }), 1400); }
       else if (!ok) toast('Grid is full, but something is off. Try Check.'); }
   }
   function check() { let bad = 0; for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) if (open(r, c) && v(r, c)) { const good = v(r, c) === sol(r, c); els[r * C + c].classList.add(good ? 'good' : 'bad'); if (!good) bad++; }
     logEvent('check', { game: 'crossword', id: X.id, bad }); setTimeout(() => els.forEach(e => e.classList.remove('good', 'bad')), 2200); toast(bad ? `${bad} letter${bad > 1 ? 's' : ''} to fix` : 'All filled letters are right'); }
   const unlocked = () => { const t = new Date(DAY.date + 'T00:00:00'); t.setHours(REVEAL()); return new Date() >= t; };
-  function reveal() { if (!unlocked()) { toast(`Answers unlock at ${REVEAL() % 12 || 12} PM`); return; } for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) if (open(r, c)) set(r, c, sol(r, c)); logEvent('reveal', { game: 'crossword', id: X.id }); st.solved = true; st.revealed = true; LS.set(key, st); view.classList.add('solved'); paint(); }
+  async function reveal() { if (!unlocked()) { toast(`Answers unlock at ${REVEAL() % 12 || 12} ${REVEAL() < 12 ? 'AM' : 'PM'}`); return; }
+    if (!st.solved && !(await confirmSheet('Reveal the answers?', 'This fills in the whole grid and ends today\'s solve.', 'Reveal'))) return;
+    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) if (open(r, c)) set(r, c, sol(r, c)); logEvent('reveal', { game: 'crossword', id: X.id }); const was = st.solved; if (!was) st.secs = Math.round((Date.now() - st.t0) / 1000); st.solved = true; st.revealed = true; LS.set(key, st); view.classList.add('solved'); document.body.classList.remove('haskb'); if (!was) view.prepend(banner()); paint(); }
   $('#xwRev').disabled = !unlocked();
-  const tick = () => { const s = st.solved ? (st.secs || 0) : Math.round((Date.now() - st.t0) / 1000); const el = $('#xwTime'); if (el) el.textContent = fmt(s); };
+  const tick = () => { const s = st.solved ? (st.secs || 0) : Math.round((Date.now() - st.t0) / 1000); const el = $('#xwTime span'); if (el) el.textContent = fmt(s); };
   clearInterval(crossword._t); crossword._t = setInterval(tick, 1000); tick();
   keyHandler = e => { if (e.key.startsWith('Arrow')) { e.preventDefault(); const m = { ArrowRight: [0, 1, 'A'], ArrowLeft: [0, -1, 'A'], ArrowDown: [1, 0, 'D'], ArrowUp: [-1, 0, 'D'] }[e.key]; if (!pos) return jump(1); if (dir !== m[2] && wordAt(pos[0], pos[1], m[2])) { dir = m[2]; } else { let r = pos[0] + m[0], c = pos[1] + m[1]; while (r >= 0 && c >= 0 && r < R && c < C) { if (open(r, c)) { pos = [r, c]; break; } r += m[0]; c += m[1]; } } paint(); return; }
     if (e.key === 'Tab') { e.preventDefault(); jump(e.shiftKey ? -1 : 1); return; } if (e.key === ' ') { e.preventDefault(); const o = dir === 'A' ? 'D' : 'A'; if (pos && wordAt(pos[0], pos[1], o)) { dir = o; paint(); } return; }
@@ -207,31 +289,60 @@ const fmt = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
 /* ---------------- WORDLE ---------------- */
 async function wordle() {
-  setTitle('Wordle'); view.innerHTML = '';
-  if (!DAY || !DAY.wordle) { view.append(h('div', { class: 'card' }, 'Today\'s word isn\'t posted yet.')); return; }
+  const tok = screen('Wordle');
+  if (!DAY || !DAY.wordle) { view.append(h('div', { class: 'card center' }, icon('tiles'), h('h2', {}, 'Not posted yet'), h('div', { class: 'muted' }, 'Today\'s word goes up with the morning pages.'))); return; }
   const ANS = dec(DAY.wordle.a).toUpperCase(), key = 'wd-' + DAY.date; const st = LS.get(key, { rows: [], done: false, won: false });
-  let cur = ''; const D = await dict();
-  const board = h('div', { class: 'wd' }); const rows = [];
-  for (let i = 0; i < 6; i++) { const r = h('div', { class: 'r' }); const ts = []; for (let j = 0; j < 5; j++) { const t = h('div', { class: 't' }); ts.push(t); r.append(t); } rows.push({ r, ts }); board.append(r); }
-  const msg = h('div', { class: 'hint' }, DAY.wordle.hint ? `Theme: ${DAY.wordle.hint}` : '');
+  let cur = ''; const D = await dict(); if (tok !== navTok) return;
+  const board = h('div', { class: 'wd', role: 'grid', 'aria-label': 'Wordle board' }); const rows = [];
+  for (let i = 0; i < 6; i++) { const r = h('div', { class: 'r', role: 'row' }); const ts = []; for (let j = 0; j < 5; j++) { const t = h('div', { class: 't', role: 'gridcell' }); ts.push(t); r.append(t); } rows.push({ r, ts }); board.append(r); }
+  const msg = h('div', { class: 'wd-hint' }, DAY.wordle.hint ? [h('b', {}, 'Theme'), DAY.wordle.hint] : '');
   const colorsOf = g => { const res = Array(5).fill('x'), a = ANS.split(''); for (let i = 0; i < 5; i++) if (g[i] === a[i]) { res[i] = 'g'; a[i] = null; } for (let i = 0; i < 5; i++) if (res[i] !== 'g') { const k = a.indexOf(g[i]); if (k >= 0) { res[i] = 'y'; a[k] = null; } } return res; };
   const kcol = () => { const m = {}; st.rows.forEach(g => colorsOf(g).forEach((c, i) => { const L = g[i]; if (m[L] === 'g') return; if (c === 'g' || (c === 'y' && m[L] !== 'g') || !m[L]) m[L] = c; })); return m; };
-  let kb = keyboard(onKey, kcol());
-  view.append(msg, board, h('div', { class: 'row', style: 'justify-content:center' }, h('button', { class: 'btn', id: 'wdShare', onclick: share, hidden: !st.done }, 'Share result')), kb);
-  function render() { rows.forEach(({ ts }, i) => { const g = st.rows[i]; ts.forEach((t, j) => { t.className = 't'; t.textContent = ''; if (g) { t.textContent = g[j]; t.classList.add(colorsOf(g)[j]); } else if (i === st.rows.length) { t.textContent = cur[j] || ''; if (cur[j]) t.classList.add('f'); } }); }); }
-  function refreshKb() { const n = keyboard(onKey, kcol()); kb.replaceWith(n); kb = n; }
+  const nameOfC = { g: 'correct', y: 'in the word', x: 'not in the word' };
+  let busy = false;
+  let kb = st.done ? resultCard() : keyboard(onKey, kcol());
+  view.append(msg, board, kb);
+  function resultCard() {
+    const sts = LS.get('wdStats', { played: 0, won: 0, streak: 0, max: 0 });
+    const stat = (n, l) => h('div', {}, h('b', {}, n), h('span', {}, l));
+    return h('div', { class: 'card result' },
+      h('h2', {}, st.won ? `Solved in ${st.rows.length}/6` : `The word was ${ANS}`),
+      h('div', { class: 'muted small' }, 'A new word comes with tomorrow\'s pages.'),
+      h('div', { class: 'stats' }, stat(sts.played, 'Played'), stat(sts.played ? Math.round(sts.won / sts.played * 100) : 0, 'Win %'), stat(sts.streak, 'Streak'), stat(sts.max, 'Best')),
+      h('div', { class: 'acts' }, h('button', { class: 'btn pri', onclick: share }, icon('share'), 'Share result'), h('button', { class: 'btn quiet', onclick: () => go('home') }, 'Back to puzzles')));
+  }
+  function paintRow(i, g, partial) {
+    const { ts } = rows[i]; const cols = g ? colorsOf(g) : null;
+    ts.forEach((t, j) => { t.className = 't'; t.textContent = ''; t.removeAttribute('aria-label');
+      if (g) { t.textContent = g[j]; t.classList.add(cols[j]); t.setAttribute('aria-label', `${g[j]}, ${nameOfC[cols[j]]}`); }
+      else if (partial != null) { t.textContent = partial[j] || ''; if (partial[j]) t.classList.add('f'); } });
+  }
+  function render() { rows.forEach((_, i) => { if (i < st.rows.length) paintRow(i, st.rows[i]); else paintRow(i, null, i === st.rows.length ? cur : null); }); }
+  function typeTile() { const t = rows[st.rows.length] && rows[st.rows.length].ts[cur.length - 1]; if (!t) return; t.textContent = cur[cur.length - 1]; t.className = 't f'; }
+  function revealRow(i, done) {   // flip each tile in turn, then show its colour
+    const g = st.rows[i], cols = colorsOf(g), { ts } = rows[i]; const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches; const gap = reduce ? 0 : 260;
+    ts.forEach((t, j) => setTimeout(() => { t.classList.add('flip'); setTimeout(() => { t.classList.remove('f'); t.classList.add(cols[j]); t.setAttribute('aria-label', `${g[j]}, ${nameOfC[cols[j]]}`); }, reduce ? 0 : 250); }, j * gap));
+    setTimeout(done, reduce ? 50 : 4 * gap + 560);
+  }
+  function refreshKb() { const n = st.done ? resultCard() : keyboard(onKey, kcol()); kb.replaceWith(n); kb = n; if (st.done) { document.body.classList.remove('haskb'); n.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } }
   function onKey(k) {
-    if (st.done) return;
-    if (k === 'Backspace') { cur = cur.slice(0, -1); render(); return; }
-    if (k === 'Enter') { if (cur.length < 5) { shake(); return; } if (!D.has(cur) && cur !== ANS) { toast('Not in word list'); shake(); return; }
-      st.rows.push(cur); const won = cur === ANS; cur = ''; if (won || st.rows.length === 6) { st.done = true; st.won = won; } LS.set(key, st); render(); refreshKb();
-      logEvent('guess', { game: 'wordle', n: st.rows.length, guess: st.rows[st.rows.length - 1], colors: colorsOf(st.rows[st.rows.length - 1]).join('') });
-      if (st.done) { $('#wdShare').hidden = false; const res = won ? `${st.rows.length}/6` : 'X/6'; toast(won ? ['Genius!', 'Magnificent!', 'Impressive!', 'Splendid!', 'Great!', 'Phew!'][st.rows.length - 1] : `The word was ${ANS}`, 4000);
-        logEvent('solved', { game: 'wordle', result: res, won }); const sts = LS.get('wdStats', { played: 0, won: 0, streak: 0, max: 0 }); sts.played++; if (won) { sts.won++; sts.streak++; sts.max = Math.max(sts.max, sts.streak); } else sts.streak = 0; LS.set('wdStats', sts);
-        setTimeout(() => rateGame('wordle', { result: res, word: ANS }), 1600); }
-      else if (st.rows.length === 2 || st.rows.length === 4) setTimeout(() => ask('wordle'), 600);
+    if (st.done || busy) return;
+    if (k === 'Backspace') { cur = cur.slice(0, -1); paintRow(st.rows.length, null, cur); return; }
+    if (k === 'Enter') { if (cur.length < 5) { toast('Not enough letters'); shake(); return; } if (!D.has(cur) && cur !== ANS) { toast('Not in word list'); shake(); return; }
+      st.rows.push(cur); const won = cur === ANS; cur = ''; if (won || st.rows.length === 6) { st.done = true; st.won = won; } LS.set(key, st);
+      const i = st.rows.length - 1;
+      logEvent('guess', { game: 'wordle', n: st.rows.length, guess: st.rows[i], colors: colorsOf(st.rows[i]).join('') });
+      let res;
+      if (st.done) { res = won ? `${st.rows.length}/6` : 'X/6';
+        logEvent('solved', { game: 'wordle', result: res, won }); const sts = LS.get('wdStats', { played: 0, won: 0, streak: 0, max: 0 }); sts.played++; if (won) { sts.won++; sts.streak++; sts.max = Math.max(sts.max, sts.streak); } else sts.streak = 0; LS.set('wdStats', sts); }
+      busy = true;
+      revealRow(i, () => { busy = false; refreshKb();
+        if (st.done) { if (won) rows[i].ts.forEach((t, j) => setTimeout(() => { t.classList.add('win'); }, j * 90));
+          toast(won ? ['Genius!', 'Magnificent!', 'Impressive!', 'Splendid!', 'Great!', 'Phew!'][st.rows.length - 1] : `The word was ${ANS}`, 3000);
+          setTimeout(() => rateGame('wordle', { result: res, word: ANS }), 1600); }
+        else if (st.rows.length === 2 || st.rows.length === 4) setTimeout(() => ask('wordle'), 600); });
       return; }
-    if (/^[A-Z]$/.test(k) && cur.length < 5) { cur += k; render(); }
+    if (/^[A-Z]$/.test(k) && cur.length < 5) { cur += k; typeTile(); }
   }
   function shake() { const r = rows[st.rows.length]; if (!r) return; r.r.classList.remove('shake'); void r.r.offsetWidth; r.r.classList.add('shake'); }
   function share() { const em = { g: '🟩', y: '🟨', x: '⬛' }; const txt = `Daycrest Wordle ${DAY.date} ${st.won ? st.rows.length : 'X'}/6\n` + st.rows.map(g => colorsOf(g).map(c => em[c]).join('')).join('\n');
@@ -240,6 +351,7 @@ async function wordle() {
   render();
 }
 
+/* ---------------- DAYCREST WORDS (two-player) ---------------- */
 /* ---------------- DAYCREST WORDS (two-player) ---------------- */
 const LV = { A: 1, B: 3, C: 3, D: 2, E: 1, F: 4, G: 2, H: 4, I: 1, J: 8, K: 5, L: 1, M: 3, N: 1, O: 1, P: 3, Q: 10, R: 1, S: 1, T: 1, U: 1, V: 4, W: 4, X: 8, Y: 4, Z: 10, '?': 0 };
 const DIST = { A: 9, B: 2, C: 2, D: 4, E: 12, F: 2, G: 3, H: 2, I: 9, J: 1, K: 1, L: 4, M: 2, N: 6, O: 8, P: 2, Q: 1, R: 6, S: 4, T: 6, U: 4, V: 2, W: 2, X: 1, Y: 2, Z: 1, '?': 2 };
@@ -271,78 +383,103 @@ function evaluate(g, placed, D) {   // placed: [{i, l, blank}]
   if (placed.length === 7) total += 35;
   return { score: total, words: out, bingo: placed.length === 7 };
 }
+function pickLetter() {   // blank tile: choose its letter in a sheet instead of window.prompt
+  return new Promise(res => { let done = false; const fin = v => { if (done) return; done = true; closeSheet.onclose = null; closeSheet(); res(v); };
+    openSheet('Choose a letter', h('div', { class: 'q' }, 'Blank tile'), h('div', { class: 'small muted', style: 'margin-bottom:12px' }, 'Pick the letter it stands for. It scores 0.'),
+      h('div', { class: 'letters' }, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map(L => h('button', { 'aria-label': L, onclick: () => fin(L) }, L))),
+      h('div', { class: 'acts' }, h('button', { class: 'btn quiet block', onclick: () => fin(null) }, 'Cancel')));
+    closeSheet.onclose = () => { if (!done) { done = true; res(null); } }; });
+}
+function pickSwap(rack) {   // choose tiles to swap
+  return new Promise(res => { let done = false; const on = new Set(); const fin = v => { if (done) return; done = true; closeSheet.onclose = null; closeSheet(); res(v); };
+    const go2 = h('button', { class: 'btn pri block', disabled: true, onclick: () => fin([...on].map(k => rack[k])) }, 'Swap tiles');
+    const grid = h('div', { class: 'letters' }, rack.map((l, k) => h('button', { 'aria-label': l === '?' ? 'Blank' : l, 'aria-pressed': 'false', onclick: e => { on.has(k) ? on.delete(k) : on.add(k); e.currentTarget.classList.toggle('on', on.has(k)); e.currentTarget.setAttribute('aria-pressed', on.has(k)); go2.disabled = !on.size; go2.textContent = on.size ? `Swap ${on.size} tile${on.size > 1 ? 's' : ''}` : 'Swap tiles'; } }, l === '?' ? '' : l)));
+    openSheet('Swap tiles', h('div', { class: 'q' }, 'Swap tiles'), h('div', { class: 'small muted', style: 'margin-bottom:12px' }, 'Pick the tiles to trade back into the bag. You give up this turn.'), grid,
+      h('div', { class: 'acts' }, go2, h('button', { class: 'btn quiet block', onclick: () => fin(null) }, 'Cancel')));
+    closeSheet.onclose = () => { if (!done) { done = true; res(null); } }; });
+}
 async function words() {
-  setTitle('Daycrest Words'); view.innerHTML = '';
-  if (!CONFIG.backend || !fam()) { view.append(h('div', { class: 'card' }, 'Daycrest Words needs the family backend so you can play each other. Open Settings to connect.')); return; }
-  view.append(h('div', { class: 'hint' }, 'Loading game…'));
-  let S, D; try { [S, D] = await Promise.all([api('state'), dict()]); } catch (e) { view.innerHTML = ''; view.append(h('div', { class: 'card' }, 'Couldn\'t reach the game server. Check your connection and try again.')); return; }
+  const tok = screen('Daycrest Words');
+  if (!CONFIG.backend || !fam()) { view.append(h('div', { class: 'card center' }, icon('words'), h('h2', {}, 'Play each other'), h('div', { class: 'muted' }, 'Daycrest Words needs the family connection so you can take turns.'), h('button', { class: 'btn pri', style: 'margin-top:12px', onclick: () => go('settings') }, 'Open Settings'))); return; }
+  view.append(h('div', { class: 'score' }, h('div', { class: 'pl' }, h('div', { class: 'sk', style: 'height:38px;width:100%' })), h('div', { class: 'pl' }, h('div', { class: 'sk', style: 'height:38px;width:100%' }))), h('div', { class: 'sk', style: 'aspect-ratio:1;border-radius:10px' }));
+  let S, D; try { [S, D] = await Promise.all([api('state'), dict()]); } catch (e) { if (tok !== navTok) return; view.replaceChildren(h('div', { class: 'card center' }, icon('info'), h('h2', {}, 'Couldn\'t reach the game'), h('div', { class: 'muted' }, 'Check your connection and try again.'), h('button', { class: 'btn', style: 'margin-top:12px', onclick: () => words() }, 'Try again'))); return; }
+  if (tok !== navTok) return;
   let g = S.game, ver = S.version || 0; const pid = me().id, opp = other();
   if (!g || g.over) {
-    view.innerHTML = ''; if (g && g.over) view.append(gameOverCard(g));
-    view.append(h('div', { class: 'card' }, h('div', { class: 'q' }, 'New game'), h('div', { class: 'small muted' }, `You vs ${opp ? opp.name : '…'}. Standard tiles, 35-point bonus for using all seven.`),
-      h('button', { class: 'btn pri', style: 'margin-top:8px', onclick: async () => { const ng = newGame(pid); try { const r = await api('newgame', { game: ng, version: ver }); if (r.ok) { logEvent('words-new', {}); words(); } else toast('Someone already started one'); } catch (e) { toast('Couldn\'t start: ' + e.message); } } }, 'Start (you go first)')));
+    view.replaceChildren(); if (g && g.over) view.append(gameOverCard(g));
+    view.append(h('div', { class: 'card center' }, icon('words'), h('h2', {}, 'New game'), h('div', { class: 'muted' }, `You vs ${opp ? opp.name : 'your partner'}. Standard tiles, 35-point bonus for using all seven.`),
+      h('button', { class: 'btn pri', style: 'margin-top:14px', onclick: async e => { e.currentTarget.disabled = true; const ng = newGame(pid); try { const r = await api('newgame', { game: ng, version: ver }); if (r.ok) { logEvent('words-new', {}); words(); } else { toast('Someone already started one'); words(); } } catch (err) { toast('Couldn\'t start: ' + err.message); words(); } } }, 'Start a game (you go first)')));
     return;
   }
-  let placed = [], sel = null, zoom = LS.get('wzoom', false);
+  let placed = [], sel = null, zoom = LS.get('wzoom', false), sending = false;
   const rack = g.racks[pid].slice();
-  view.innerHTML = '';
-  const score = h('div', { class: 'score' }, g.players.map(id => h('div', { class: 'pl' + (g.turn === id ? ' turn' : '') }, h('div', { class: 'small' }, id === pid ? 'You' : nameOf(id)), h('b', {}, g.scores[id]))),
-    h('div', { class: 'small muted', style: 'text-align:center' }, `${g.bag.length} in bag`));
-  const bd = h('div', { class: 'bd' + (zoom ? ' zoom' : '') }); const sq = [];
+  view.replaceChildren();
+  const myTurn = g.turn === pid;
+  const score = h('div', { class: 'score' }, g.players.map((id, k) => h('div', { class: 'pl' + (g.turn === id ? ' turn' : '') }, h('div', { class: 'av' + (k ? ' b' : '') }, initials(nameOf(id))), h('div', { style: 'min-width:0' }, h('div', { class: 'nm' }, id === pid ? 'You' : nameOf(id)), h('b', {}, g.scores[id])))),
+    h('div', { class: 'bag' }, h('b', {}, g.bag.length), 'in bag'));
+  const bd = h('div', { class: 'bd' + (zoom ? ' zoom' : ''), role: 'grid', 'aria-label': 'Game board' }); const sq = [];
   const lastMove = g.moves.length ? (g.moves[g.moves.length - 1].cells || []) : [];
-  for (let i = 0; i < 225; i++) { const s = h('div', { class: 's ' + PREM[i] }, PREM[i] && PREM[i] !== 'ST' ? PREM[i] : (PREM[i] === 'ST' ? '★' : '')); s.addEventListener('click', () => tapSquare(i)); sq.push(s); bd.append(s); }
-  const rk = h('div', { class: 'rack' }); const hint = h('div', { class: 'hint' }, g.turn === pid ? 'Your turn: tap a tile, then a square.' : `Waiting on ${nameOf(g.turn)}…`);
-  const btns = h('div', { class: 'row', style: 'justify-content:center' },
-    h('button', { class: 'btn pri', id: 'wPlay', onclick: play }, 'Play'), h('button', { class: 'btn', onclick: recall }, 'Recall'), h('button', { class: 'btn', onclick: shuffle }, 'Shuffle'),
-    h('button', { class: 'btn', onclick: swap }, 'Swap'), h('button', { class: 'btn', onclick: pass }, 'Pass'), h('button', { class: 'btn', onclick: () => { zoom = !zoom; LS.set('wzoom', zoom); bd.classList.toggle('zoom', zoom); } }, '🔍'));
-  const log = h('div', { class: 'log card' }, g.moves.slice(-12).reverse().map(m => h('div', {}, h('b', {}, m.p === pid ? 'You' : nameOf(m.p)), ': ', m.type === 'play' ? `${m.words.map(w => w.w).join(', ')} for ${m.score}${m.bingo ? ' (bingo!)' : ''}` : m.type)));
-  view.append(score, h('div', { class: 'bd-wrap' }, bd), hint, rk, btns, log, h('div', { class: 'row', style: 'justify-content:center;margin-top:6px' }, h('button', { class: 'btn', onclick: resign }, 'Resign')));
+  const PL = { TW: 'Triple word', DW: 'Double word', TL: 'Triple letter', DL: 'Double letter', ST: 'Center star' };
+  for (let i = 0; i < 225; i++) { const s = h('div', { class: 's ' + PREM[i], 'aria-label': PL[PREM[i]] || undefined }, PREM[i] ? h('span', { class: 'pm' }, PREM[i] === 'ST' ? '★' : PREM[i]) : ''); s.addEventListener('click', () => tapSquare(i)); sq.push(s); bd.append(s); }
+  const rk = h('div', { class: 'rack', 'aria-label': 'Your tiles' }); const hint = h('div', { class: 'hint', 'aria-live': 'polite' });
+  const zb = h('button', { class: 'btn', 'aria-label': zoom ? 'Zoom out' : 'Zoom in', onclick: () => { zoom = !zoom; LS.set('wzoom', zoom); bd.classList.toggle('zoom', zoom); zb.setAttribute('aria-label', zoom ? 'Zoom out' : 'Zoom in'); } }, icon('zoom'));
+  const playBtn = h('button', { class: 'btn pri', id: 'wPlay', onclick: play }, 'Play');
+  const btns = h('div', { class: 'wbtns' },
+    h('button', { class: 'btn', onclick: shuffle }, 'Shuffle'), h('button', { class: 'btn', onclick: recall }, 'Recall'), playBtn,
+    h('button', { class: 'btn', onclick: swap, disabled: !myTurn }, 'Swap'), h('button', { class: 'btn', onclick: pass, disabled: !myTurn }, 'Pass'), zb, h('button', { class: 'btn quiet', onclick: resign }, 'Resign'));
+  const mvText = m => m.type === 'play' ? m.words.map(w => w.w).join(', ') + (m.bingo ? ' · bingo' : '') : (m.type === 'pass' ? 'Passed' : m.type === 'resigned' ? 'Resigned' : m.type.replace(/^swapped/, 'Swapped'));
+  const log = g.moves.length ? h('div', {}, h('div', { class: 'sect' }, 'Recent moves'), h('div', { class: 'log card' }, g.moves.slice(-12).reverse().map(m => h('div', { class: 'mv' }, h('div', { class: 'av' + (g.players.indexOf(m.p) ? ' b' : '') }, initials(m.p === pid ? me().name : nameOf(m.p))), h('div', { class: 'w' }, mvText(m)), h('div', { class: 'pts' }, m.type === 'play' ? '+' + m.score : ''))))) : '';
+  view.append(score, h('div', { class: 'bd-wrap' }, bd), hint, rk, btns, log);
   function draw() {
-    for (let i = 0; i < 225; i++) { const s = sq[i]; const t = g.board[i] || placed.find(p => p.i === i); s.querySelectorAll('.tl').forEach(x => x.remove());
+    for (let i = 0; i < 225; i++) { const s = sq[i]; const t = g.board[i] || placed.find(p => p.i === i); s.querySelectorAll('.tl').forEach(x => x.remove()); s.classList.toggle('has', !!t);
       if (t) { const isP = !g.board[i]; s.append(h('div', { class: 'tl' + (isP ? ' p' : '') + (t.blank ? ' blank' : '') + (!isP && lastMove.includes(i) ? ' last' : '') }, t.l, h('sub', {}, t.blank ? '' : LV[t.l]))); } }
-    rk.innerHTML = ''; rack.forEach((l, k) => rk.append(h('div', { class: 'slot' }, l == null ? '' : h('div', { class: 'tl' + (sel === k ? ' sel' : ''), onclick: () => { sel = sel === k ? null : k; draw(); } }, l === '?' ? '' : l, h('sub', {}, LV[l] || '')))));
-    if (placed.length) { const ev = evaluate(g, placed, D); hint.textContent = ev.err ? ev.err : `${ev.words.map(w => w.w).join(', ')} · ${ev.score} points${ev.bingo ? ' · BINGO' : ''}`; }
-    else hint.textContent = g.turn === pid ? 'Your turn: tap a tile, then a square.' : `Waiting on ${nameOf(g.turn)}…`;
-    $('#wPlay').disabled = g.turn !== pid;
+    rk.replaceChildren(); rack.forEach((l, k) => rk.append(h('div', { class: 'slot' }, l == null ? '' : h('div', { class: 'tl' + (sel === k ? ' sel' : ''), role: 'button', 'aria-label': l === '?' ? 'Blank tile' : `${l}, ${LV[l]} points`, onclick: () => { sel = sel === k ? null : k; draw(); } }, l === '?' ? '' : l, h('sub', {}, LV[l] || '')))));
+    hint.className = 'hint';
+    if (placed.length) { const ev = evaluate(g, placed, D); if (ev.err) { hint.textContent = ev.err; hint.classList.add('err'); } else { hint.textContent = `${ev.words.map(w => w.w).join(', ')} · ${ev.score} points${ev.bingo ? ' · bingo!' : ''}`; hint.classList.add('live'); } }
+    else hint.textContent = myTurn ? 'Your turn. Tap a tile, then a square.' : `Waiting on ${nameOf(g.turn)}. You'll get a ping when it's your turn.`;
+    playBtn.disabled = !myTurn || sending;
   }
-  function tapSquare(i) {
-    if (g.turn !== pid) return; const p = placed.findIndex(x => x.i === i);
+  async function tapSquare(i) {
+    if (!myTurn) return; const p = placed.findIndex(x => x.i === i);
     if (p >= 0) { const t = placed[p]; const slot = rack.indexOf(null); rack[slot] = t.blank ? '?' : t.l; placed.splice(p, 1); draw(); return; }
-    if (g.board[i] || sel == null) return; let l = rack[sel], blank = false;
-    if (l === '?') { const c = (prompt('Blank tile: which letter?') || '').trim().toUpperCase(); if (!/^[A-Z]$/.test(c)) return; l = c; blank = true; }
-    placed.push({ i, l, blank }); rack[sel] = null; sel = rack.findIndex(x => x != null); if (sel < 0) sel = null; draw();
+    if (g.board[i] || sel == null) return; const k = sel; let l = rack[k], blank = false;
+    if (l === '?') { const c = await pickLetter(); if (!c) return; l = c; blank = true; }
+    if (rack[k] == null || g.board[i] || placed.some(x => x.i === i)) return;
+    placed.push({ i, l, blank }); rack[k] = null; sel = rack.findIndex(x => x != null); if (sel < 0) sel = null; draw();
   }
   function recall() { placed.forEach(t => { const s = rack.indexOf(null); rack[s] = t.blank ? '?' : t.l; }); placed = []; draw(); }
-  function shuffle() { recall(); for (let i = rack.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [rack[i], rack[j]] = [rack[j], rack[i]]; } draw(); }
+  function shuffle() { recall(); for (let i = rack.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [rack[i], rack[j]] = [rack[j], rack[i]]; } sel = null; draw(); }
   async function commit(ng, summary) {
+    sending = true; draw();
     try { const r = await api('move', { game: ng, version: ver, summary }); if (!r.ok) { toast('The game changed. Reloading…'); return words(); }
-      logEvent('words-move', { summary }); setTimeout(() => ask('words'), 500); words(); } catch (e) { toast('Couldn\'t send: ' + e.message); }
+      logEvent('words-move', { summary }); toast('Sent. ' + (ng.over ? 'Game over.' : `${nameOf(ng.turn)}'s turn.`)); setTimeout(() => ask('words'), 500); words(); } catch (e) { sending = false; draw(); toast('Couldn\'t send: ' + e.message); }
   }
   function endCheck(ng, mover) { const opp2 = ng.players.find(x => x !== mover);
     if (ng.bag.length === 0 && ng.racks[mover].length === 0) { const left = ng.racks[opp2].reduce((a, l) => a + LV[l], 0); ng.scores[mover] += left; ng.scores[opp2] -= left; ng.over = true; }
     if (ng.zeros >= 6) ng.over = true; return ng; }
   async function play() {
-    if (g.turn !== pid) return; const ev = evaluate(g, placed, D); if (ev.err) { toast(ev.err); return; }
+    if (!myTurn || sending) return; const ev = evaluate(g, placed, D); if (ev.err) { toast(ev.err); return; }
     const ng = JSON.parse(JSON.stringify(g)); placed.forEach(p => ng.board[p.i] = { l: p.l, blank: p.blank, by: pid });
     const keep = rack.filter(x => x != null); while (keep.length < 7 && ng.bag.length) keep.push(ng.bag.shift()); ng.racks[pid] = keep;
     ng.scores[pid] += ev.score; ng.zeros = 0; ng.moves.push({ p: pid, type: 'play', words: ev.words, score: ev.score, bingo: ev.bingo, cells: placed.map(p => p.i), ts: Date.now() });
     ng.turn = ng.players.find(x => x !== pid); endCheck(ng, pid);
     await commit(ng, `${me().name} played ${ev.words[0].w} for ${ev.score}${ev.bingo ? ' (bingo!)' : ''}`);
   }
-  async function pass() { if (g.turn !== pid) return; recall(); const ng = JSON.parse(JSON.stringify(g)); ng.zeros++; ng.moves.push({ p: pid, type: 'pass', ts: Date.now() }); ng.turn = ng.players.find(x => x !== pid); endCheck(ng, pid); await commit(ng, `${me().name} passed`); }
-  async function swap() { if (g.turn !== pid) return; recall(); if (g.bag.length < 7) { toast('Not enough tiles in the bag to swap'); return; }
-    const pick = (prompt('Letters to swap (e.g. QVU, use ? for a blank):') || '').toUpperCase().replace(/[^A-Z?]/g, ''); if (!pick) return;
+  async function pass() { if (!myTurn || sending) return; if (!(await confirmSheet('Pass this turn?', 'You score nothing this turn.', 'Pass'))) return; recall(); const ng = JSON.parse(JSON.stringify(g)); ng.zeros++; ng.moves.push({ p: pid, type: 'pass', ts: Date.now() }); ng.turn = ng.players.find(x => x !== pid); endCheck(ng, pid); await commit(ng, `${me().name} passed`); }
+  async function swap() { if (!myTurn || sending) return; recall(); if (g.bag.length < 7) { toast('Not enough tiles in the bag to swap'); return; }
+    const pick = await pickSwap(g.racks[pid].slice()); if (!pick || !pick.length) return;
     const r2 = g.racks[pid].slice(); const out = []; for (const ch of pick) { const k = r2.indexOf(ch); if (k < 0) { toast(`You don't have ${ch}`); return; } out.push(r2.splice(k, 1)[0]); }
     const ng = JSON.parse(JSON.stringify(g)); while (r2.length < 7) r2.push(ng.bag.shift()); ng.bag.push(...out); for (let i = ng.bag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ng.bag[i], ng.bag[j]] = [ng.bag[j], ng.bag[i]]; }
     ng.racks[pid] = r2; ng.zeros++; ng.moves.push({ p: pid, type: `swapped ${out.length}`, ts: Date.now() }); ng.turn = ng.players.find(x => x !== pid); endCheck(ng, pid); await commit(ng, `${me().name} swapped tiles`); }
-  async function resign() { if (!confirmTwice('Resign this game?')) return; const ng = JSON.parse(JSON.stringify(g)); ng.over = true; ng.resigned = pid; ng.moves.push({ p: pid, type: 'resigned', ts: Date.now() }); await commit(ng, `${me().name} resigned`); }
+  async function resign() { if (sending) return; if (!(await confirmSheet('Resign this game?', `${opp ? opp.name : 'Your partner'} wins, and you can start a new game.`, 'Resign', true))) return; const ng = JSON.parse(JSON.stringify(g)); ng.over = true; ng.resigned = pid; ng.moves.push({ p: pid, type: 'resigned', ts: Date.now() }); await commit(ng, `${me().name} resigned`); }
   draw();
-  clearInterval(words._poll); words._poll = setInterval(async () => { if (document.hidden || !document.body.contains(bd)) return; try { const s2 = await api('state'); if ((s2.version || 0) !== ver && !placed.length) words(); } catch (e) {} }, 15000);
+  clearInterval(words._poll); words._poll = setInterval(async () => { if (document.hidden || !document.body.contains(bd)) return; try { const s2 = await api('state'); if ((s2.version || 0) !== ver && !placed.length && !$('#sheet').classList.contains('show')) words(); } catch (e) {} }, 15000);
 }
 function gameOverCard(g) { const pid = me().id; const [a, b] = g.players; const win = g.scores[a] === g.scores[b] ? null : (g.scores[a] > g.scores[b] ? a : b);
-  return h('div', { class: 'card' }, h('div', { class: 'q' }, 'Last game'), h('div', {}, `${nameOf(a)} ${g.scores[a]} · ${nameOf(b)} ${g.scores[b]}`), h('div', { class: 'small muted' }, win ? (win === pid ? 'You won! 🎉' : `${nameOf(win)} won`) : 'A tie!'),
-    h('button', { class: 'btn', style: 'margin-top:8px', onclick: () => rateGame('words') }, 'Rate that game')); }
-function confirmTwice(msg) { return window.confirm(msg); }
+  return h('div', { class: 'card center' }, icon('trophy'), h('div', { class: 'sect', style: 'margin:4px 0' }, 'Last game'),
+    h('h2', {}, win ? (win === pid ? 'You won!' : `${nameOf(win)} won`) : 'A tie!'),
+    h('div', { class: 'muted' }, `${a === pid ? 'You' : nameOf(a)} ${g.scores[a]} · ${b === pid ? 'You' : nameOf(b)} ${g.scores[b]}`),
+    h('button', { class: 'btn', style: 'margin-top:12px', onclick: () => rateGame('words') }, 'Rate that game')); }
 
 /* ---------------- push notifications ---------------- */
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
@@ -350,7 +487,7 @@ const standalone = () => window.matchMedia('(display-mode: standalone)').matches
 function b64ToU8(s) { const p = '='.repeat((4 - s.length % 4) % 4); const b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from([...b].map(c => c.charCodeAt(0))); }
 async function enablePush() {
   try {
-    if (!('serviceWorker' in navigator) || !('PushManager' in window)) { toast(isIOS() ? 'On iPhone, add this app to your Home Screen first (Share → Add to Home Screen), then open it from there.' : 'This browser can\'t do push notifications.', 5000); return; }
+    if (!('serviceWorker' in navigator) || !('PushManager' in window)) { toast(isIOS() ? 'On iPhone, add this app to your Home Screen first (Share, then Add to Home Screen), then open it from there.' : 'This browser can\'t do push notifications.', 5000); return; }
     const perm = await Notification.requestPermission(); if (perm !== 'granted') { toast('Notifications are off. You can turn them on in Settings.'); return; }
     const reg = await navigator.serviceWorker.ready; const key = (fam() && fam().vapid) || CONFIG.vapid;
     const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(key) });
@@ -361,39 +498,61 @@ async function saveSWConfig() { try { if (!('caches' in window)) return; const c
 
 /* ---------------- setup + settings ---------------- */
 function setup() {
-  setTitle('Welcome'); view.innerHTML = ''; keyHandler = null;
-  const code = h('input', { type: 'text', placeholder: 'Family code', autocapitalize: 'off', autocomplete: 'off', value: (new URLSearchParams(location.search).get('code') || '') });
-  const box = h('div', { class: 'card' }, h('h2', {}, 'Daycrest Play'), h('div', { class: 'small muted' }, 'A daily crossword, a daily Wordle, and a word game for two. Enter your family code to connect.'), h('label', {}, 'Family code'), code,
-    h('div', { class: 'row', style: 'margin-top:10px' }, h('button', { class: 'btn pri', onclick: connect }, 'Connect'), h('button', { class: 'btn', onclick: () => { LS.set('me', { id: 'solo', name: 'Me' }); go('home'); } }, 'Play without connecting')));
-  view.append(box);
+  screen('Welcome'); keyHandler = null; $('#btnSettings').style.visibility = 'hidden'; $('#btnHome').style.visibility = 'hidden';
+  const code = h('input', { type: 'text', id: 'famCode', placeholder: 'Family code', autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false', value: (new URLSearchParams(location.search).get('code') || '') });
+  const connectBtn = h('button', { class: 'btn pri block', onclick: connect }, 'Connect');
+  const box = h('div', { class: 'card' }, h('label', { for: 'famCode', style: 'margin-top:0' }, 'Family code'), code, h('div', { class: 'small muted', style: 'margin-top:6px' }, 'Connecting lets you take turns in Daycrest Words and sends your feedback to Life OS.'),
+    h('div', { style: 'display:grid;gap:8px;margin-top:14px' }, connectBtn, h('button', { class: 'btn quiet block', onclick: () => { LS.set('me', { id: 'solo', name: 'Me' }); go('home'); } }, 'Play without connecting')));
+  code.addEventListener('keydown', e => { if (e.key === 'Enter') connect(); });
+  view.append(h('div', { class: 'hero center' }, h('div', { class: 'gi green', style: 'width:64px;height:64px;margin:6px auto 12px;border-radius:18px' }, icon('crest')), h('h1', { class: 'h1' }, 'Daycrest Play'), h('div', { class: 'sub' }, 'A daily crossword, a daily Wordle, and a word game for two.')), box);
   async function connect() {
     if (!CONFIG.backend) { toast('The family server isn\'t set up yet. Play without connecting for now.'); return; }
+    if (!code.value.trim()) { code.focus(); toast('Enter your family code'); return; }
+    connectBtn.disabled = true; connectBtn.textContent = 'Connecting…';
     try { const r = await api('hello', { code: code.value.trim() }); LS.set('family', { code: code.value.trim(), players: r.players, vapid: r.vapid });
-      box.innerHTML = ''; box.append(h('h2', {}, 'Who\'s playing on this device?'), h('div', { class: 'row' }, r.players.map(p => h('button', { class: 'btn pri', onclick: () => { LS.set('me', p); saveSWConfig(); logEvent('hello', { ua: navigator.userAgent.slice(0, 80) }); go('home'); } }, p.name))));
-    } catch (e) { toast(e.message === 'badcode' ? 'That code didn\'t work' : 'Couldn\'t connect: ' + e.message); }
+      box.replaceChildren(h('div', { class: 'q', style: 'margin-top:0' }, 'Who\'s playing on this device?'), h('div', { style: 'display:grid;gap:8px;margin-top:10px' }, r.players.map((p, k) => h('button', { class: 'btn block', style: 'justify-content:flex-start;gap:12px', onclick: () => { LS.set('me', p); saveSWConfig(); logEvent('hello', { ua: navigator.userAgent.slice(0, 80) }); go('home'); } }, h('span', { class: 'av' + (k ? ' b' : '') }, initials(p.name)), p.name))));
+    } catch (e) { connectBtn.disabled = false; connectBtn.textContent = 'Connect'; toast(e.message === 'badcode' ? 'That code didn\'t work' : 'Couldn\'t connect: ' + e.message); }
   }
 }
 function settings() {
-  setTitle('Settings'); view.innerHTML = ''; keyHandler = null;
+  screen('Settings'); keyHandler = null;
   const prefs = LS.get('prefs', { hour: 7, turns: true });
-  const hour = h('select', {}, Array.from({ length: 18 }, (_, i) => i + 5).map(x => h('option', { value: x, selected: x === prefs.hour }, `${x % 12 || 12}:00 ${x < 12 ? 'AM' : 'PM'}`)));
-  const turns = h('input', { type: 'checkbox', checked: prefs.turns }); const askOff = h('input', { type: 'checkbox', checked: LS.get('askOff', false) });
+  const sw = (checked, label) => { const i = h('input', { type: 'checkbox', role: 'switch', 'aria-label': label }); i.checked = !!checked; return [h('label', { class: 'sw', style: 'margin:0' }, i, h('i', {})), i]; };
+  const hour = h('select', { 'aria-label': 'Daily reminder time' }, Array.from({ length: 18 }, (_, i) => i + 5).map(x => h('option', { value: x, selected: x === prefs.hour }, `${x % 12 || 12}:00 ${x < 12 ? 'AM' : 'PM'}`)));
+  const [turnsSw, turns] = sw(prefs.turns, 'Ping me when it\'s my turn'); const [askSw, askOff] = sw(LS.get('askOff', false), 'Pause the quick questions');
   const sts = LS.get('wdStats', { played: 0, won: 0, streak: 0, max: 0 });
-  view.append(h('div', { class: 'card' }, h('div', {}, 'Playing as ', h('b', {}, me()?.name || '—')), h('button', { class: 'btn', style: 'margin-top:8px', onclick: () => { LS.set('me', null); setup(); } }, 'Switch player / reconnect')),
-    h('div', { class: 'card' }, h('div', { class: 'q' }, 'Notifications'), h('label', {}, 'Daily reminder time'), hour, h('label', {}, turns, ' Ping me when it\'s my turn'),
-      h('div', { class: 'row', style: 'margin-top:8px' }, h('button', { class: 'btn pri', onclick: async () => { const p = { hour: +hour.value, turns: turns.checked }; LS.set('prefs', p); try { await api('prefs', { prefs: p }); toast('Saved'); } catch (e) { toast('Saved on this device'); } } }, 'Save'),
-        h('button', { class: 'btn', onclick: enablePush }, LS.get('pushOn', false) ? 'Re-register this device' : 'Turn on notifications'))),
-    h('div', { class: 'card' }, h('div', { class: 'q' }, 'Questions'), h('label', {}, askOff, ' Pause the quick questions')),
-    h('div', { class: 'card' }, h('div', { class: 'q' }, 'Wordle stats'), h('div', {}, `Played ${sts.played} · Won ${sts.won} · Streak ${sts.streak} · Best ${sts.max}`)),
-    h('div', { class: 'small muted', style: 'text-align:center' }, 'Daycrest Play · word list from atebits/Words (MIT, via sindresorhus/word-list)'));
-  askOff.addEventListener('change', () => LS.set('askOff', askOff.checked));
+  const li = (title, sub, ctl) => h('div', { class: 'li' }, h('div', { class: 'lt' }, title, sub ? h('span', { class: 'small muted' }, sub) : ''), ctl || '');
+  const save = async () => { const p = { hour: +hour.value, turns: turns.checked }; LS.set('prefs', p); try { await api('prefs', { prefs: p }); toast('Saved'); } catch (e) { toast('Saved on this device'); } };
+  const pushOn = LS.get('pushOn', false); const m = me();
+  const stat = (n, l) => h('div', {}, h('b', {}, n), h('span', {}, l));
+  view.append(
+    h('div', { class: 'sect' }, 'Player'),
+    h('div', { class: 'list' }, h('div', { class: 'li' }, h('div', { class: 'av' }, initials(m?.name)), h('div', { class: 'lt' }, h('b', {}, m?.name || 'Not set'), h('span', { class: 'small muted' }, fam() ? 'Connected to the family game' : 'Playing on this device only')),
+      h('button', { class: 'btn quiet', onclick: async () => { if (await confirmSheet('Switch player?', 'You\'ll pick who\'s playing on this device again. Your puzzle progress stays.', 'Switch')) { LS.set('me', null); setup(); } } }, 'Switch'))),
+    h('div', { class: 'sect' }, 'Notifications'),
+    h('div', { class: 'list' },
+      li('Daily reminder', 'When today\'s puzzles are ready', hour),
+      li('Your turn in Words', 'A ping when it\'s your move', turnsSw),
+      h('div', { class: 'li' }, h('button', { class: 'btn block' + (pushOn ? '' : ' pri'), onclick: enablePush }, icon('bell'), pushOn ? 'Re-register this device' : 'Turn on notifications on this device'))),
+    h('div', { class: 'sect' }, 'Quick questions'),
+    h('div', { class: 'list' }, li('Pause the quick questions', 'They help Life OS learn what you like', askSw)),
+    h('div', { class: 'sect' }, 'Wordle'),
+    h('div', { class: 'list' }, h('div', { class: 'stats' }, stat(sts.played, 'Played'), stat(sts.played ? Math.round(sts.won / sts.played * 100) : 0, 'Win %'), stat(sts.streak, 'Streak'), stat(sts.max, 'Best'))),
+    h('div', { class: 'foot' }, 'Daycrest Play', h('br', {}), 'Word list from atebits/Words (MIT, via sindresorhus/word-list)'));
+  askOff.addEventListener('change', () => { LS.set('askOff', askOff.checked); toast(askOff.checked ? 'Questions paused' : 'Questions back on'); });
+  turns.addEventListener('change', save); hour.addEventListener('change', save);
 }
 
 /* ---------------- router ---------------- */
 const routes = { home, crossword, wordle, words, settings };
-async function go(name) { $('#sheet').hidden = true; clearInterval(crossword._t); if (location.hash.slice(1) !== name) history.replaceState(null, '', '#' + name); if (!DAY) await loadDay();
+async function go(name) {
+  closeSheet.onclose = null; closeSheet(); clearInterval(crossword._t); view.classList.remove('solved');
+  $('#btnSettings').style.visibility = ''; $('#btnHome').style.visibility = '';
+  if (location.hash.slice(1) !== name) history.replaceState(null, '', '#' + name);
+  if (!DAY && name !== 'home') await loadDay();
   if (name.startsWith('crossword')) crossword(name.split('-')[1]); else (routes[name] || home)(); window.scrollTo(0, 0); }
 $('#btnHome').onclick = () => go('home'); $('#btnSettings').onclick = () => go('settings');
+$('#btnSettings').replaceChildren(icon('gear')); $('#btnHome').replaceChildren(icon('crest'));
 window.addEventListener('hashchange', () => go(location.hash.slice(1) || 'home'));
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(saveSWConfig).catch(() => {});
 document.addEventListener('visibilitychange', () => { if (!document.hidden) flushOutbox(); });

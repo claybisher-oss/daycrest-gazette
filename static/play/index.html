@@ -17,13 +17,14 @@
 </head>
 <body>
 <header class="top">
-  <button class="iconbtn" id="btnHome" aria-label="Home">◆</button>
-  <div class="ttl" id="ttl">Daycrest Play</div>
-  <button class="iconbtn" id="btnSettings" aria-label="Settings">⚙︎</button>
+  <button class="iconbtn" id="btnHome" aria-label="Home"></button>
+  <h1 class="ttl" id="ttl">Daycrest Play</h1>
+  <button class="iconbtn" id="btnSettings" aria-label="Settings"></button>
 </header>
 <main id="view"></main>
-<div id="sheet" class="sheet" hidden></div>
-<div id="toast" class="toast" hidden></div>
+<div id="scrim" class="scrim"></div>
+<div id="sheet" class="sheet" role="dialog" aria-modal="true" aria-label="Quick question"></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script src="config.js"></script>
 <script src="app.js"></script>
 </body>
