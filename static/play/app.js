@@ -357,11 +357,35 @@ const LV = { A: 1, B: 3, C: 3, D: 2, E: 1, F: 4, G: 2, H: 4, I: 1, J: 8, K: 5, L
 const DIST = { A: 9, B: 2, C: 2, D: 4, E: 12, F: 2, G: 3, H: 2, I: 9, J: 1, K: 1, L: 4, M: 2, N: 6, O: 8, P: 2, Q: 1, R: 6, S: 4, T: 6, U: 4, V: 2, W: 2, X: 1, Y: 2, Z: 1, '?': 2 };
 const PREM = (() => { const m = Array(225).fill(''); const put = (t, list) => list.forEach(([r, c]) => { [[r, c], [r, 14 - c], [14 - r, c], [14 - r, 14 - c], [c, r], [c, 14 - r], [14 - c, r], [14 - c, 14 - r]].forEach(([a, b]) => m[a * 15 + b] = t); });
   put('TW', [[0, 0], [0, 7]]); put('DW', [[1, 1], [2, 2], [3, 3], [4, 4]]); put('TL', [[1, 5], [5, 5]]); put('DL', [[0, 3], [2, 6], [3, 7], [6, 6]]); m[112] = 'ST'; return m; })();
+/* Each new game deals its own premium-square layout (same for both players, stored with the game).
+   Symmetric like a real board, standard counts (8 TW, 16 DW, 12 TL, 24 DL), star always in the center.
+   Older games without a layout keep the classic board. */
+const PCODE = { TW: 't', DW: 'd', TL: 'l', DL: 'e', ST: 's', '': '.' }, PDEC = Object.fromEntries(Object.entries(PCODE).map(([k, v]) => [v, k]));
+function randomPrem() {
+  const orbits = [], seen = new Set();
+  for (let r = 0; r < 15; r++) for (let c = 0; c < 15; c++) { const i = r * 15 + c; if (seen.has(i) || i === 112) continue;
+    const o = [...new Set([[r, c], [r, 14 - c], [14 - r, c], [14 - r, 14 - c], [c, r], [c, 14 - r], [14 - c, r], [14 - c, 14 - r]].map(([a, b]) => a * 15 + b))]; o.forEach(x => seen.add(x)); orbits.push(o); }
+  const dist = i => Math.max(Math.abs(Math.floor(i / 15) - 7), Math.abs(i % 15 - 7));
+  const plan = [['TW', 8, 5], ['DW', 16, 2], ['TL', 12, 1], ['DL', 24, 1]];   // type, how many squares, min distance from center
+  for (let tries = 0; tries < 400; tries++) {
+    const m = Array(225).fill(''); m[112] = 'ST'; let ok = true;
+    const order = orbits.slice(); for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+    for (const [t, n, dmin] of plan) { let left = n;
+      for (const o of order) { if (!left) break; if (o.length > left || o.some(i => m[i] || dist(i) < dmin)) continue;
+        if (o.some(i => [-15, 15, -1, 1].some(d => { const j = i + d; if (j < 0 || j > 224 || (Math.abs(d) === 1 && Math.floor(j / 15) !== Math.floor(i / 15))) return false; return !!m[j]; }))) continue;   // no two bonus squares side by side
+        o.forEach(i => m[i] = t); left -= o.length; }
+      if (left) { ok = false; break; } }
+    if (ok) return m;
+  }
+  return PREM.slice();
+}
+const premOf = g => (g && typeof g.prem === 'string' && g.prem.length === 225) ? [...g.prem].map(ch => PDEC[ch] || '') : PREM;
 function newBag() { const b = []; for (const [l, n] of Object.entries(DIST)) for (let i = 0; i < n; i++) b.push(l); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; }
 function newGame(first) { const f = fam(); const bag = newBag(); const ids = f.players.map(p => p.id); const racks = {}; ids.forEach(id => racks[id] = bag.splice(0, 7));
-  return { id: 'g' + Date.now(), players: ids, board: Array(225).fill(null), racks, bag, scores: Object.fromEntries(ids.map(i => [i, 0])), turn: first || ids[0], moves: [], zeros: 0, over: false, created: Date.now() }; }
+  return { id: 'g' + Date.now(), prem: randomPrem().map(t => PCODE[t]).join(''), players: ids, board: Array(225).fill(null), racks, bag, scores: Object.fromEntries(ids.map(i => [i, 0])), turn: first || ids[0], moves: [], zeros: 0, over: false, created: Date.now() }; }
 function evaluate(g, placed, D) {   // placed: [{i, l, blank}]
   if (!placed.length) return { err: 'Place some tiles first' };
+  const PM = premOf(g);
   const rs = new Set(placed.map(p => Math.floor(p.i / 15))), cs = new Set(placed.map(p => p.i % 15));
   if (rs.size > 1 && cs.size > 1) return { err: 'Tiles must be in one row or column' };
   const at = i => { const p = placed.find(x => x.i === i); return p ? { l: p.l, blank: p.blank, n: true } : (g.board[i] ? { ...g.board[i], n: false } : null); };
@@ -378,7 +402,7 @@ function evaluate(g, placed, D) {   // placed: [{i, l, blank}]
   if (!empty && !words.some(w => w.some(i => !placed.find(p => p.i === i)))) return { err: 'Your word has to connect to the board' };
   let total = 0; const out = [];
   for (const w of words) { const txt = w.map(i => at(i).l).join(''); if (!D.has(txt)) return { err: `${txt} isn't in the word list`, bad: txt };
-    let s = 0, wm = 1; w.forEach(i => { const t = at(i); let v = t.blank ? 0 : LV[t.l]; if (t.n) { const pm = PREM[i]; if (pm === 'DL') v *= 2; if (pm === 'TL') v *= 3; if (pm === 'DW' || pm === 'ST') wm *= 2; if (pm === 'TW') wm *= 3; } s += v; });
+    let s = 0, wm = 1; w.forEach(i => { const t = at(i); let v = t.blank ? 0 : LV[t.l]; if (t.n) { const pm = PM[i]; if (pm === 'DL') v *= 2; if (pm === 'TL') v *= 3; if (pm === 'DW' || pm === 'ST') wm *= 2; if (pm === 'TW') wm *= 3; } s += v; });
     out.push({ w: txt, s: s * wm }); total += s * wm; }
   if (placed.length === 7) total += 35;
   return { score: total, words: out, bingo: placed.length === 7 };
@@ -407,7 +431,7 @@ async function words() {
   let g = S.game, ver = S.version || 0; const pid = me().id, opp = other();
   if (!g || g.over) {
     view.replaceChildren(); if (g && g.over) view.append(gameOverCard(g));
-    view.append(h('div', { class: 'card center' }, icon('words'), h('h2', {}, 'New game'), h('div', { class: 'muted' }, `You vs ${opp ? opp.name : 'your partner'}. Standard tiles, 35-point bonus for using all seven.`),
+    view.append(h('div', { class: 'card center' }, icon('words'), h('h2', {}, 'New game'), h('div', { class: 'muted' }, `You vs ${opp ? opp.name : 'your partner'}. Standard tiles and a fresh board layout every game. 35-point bonus for using all seven.`),
       h('button', { class: 'btn pri', style: 'margin-top:14px', onclick: async e => { e.currentTarget.disabled = true; const ng = newGame(pid); try { const r = await api('newgame', { game: ng, version: ver }); if (r.ok) { logEvent('words-new', {}); words(); } else { toast('Someone already started one'); words(); } } catch (err) { toast('Couldn\'t start: ' + err.message); words(); } } }, 'Start a game (you go first)')));
     return;
   }
@@ -419,8 +443,8 @@ async function words() {
     h('div', { class: 'bag' }, h('b', {}, g.bag.length), 'in bag'));
   const bd = h('div', { class: 'bd' + (zoom ? ' zoom' : ''), role: 'grid', 'aria-label': 'Game board' }); const sq = [];
   const lastMove = g.moves.length ? (g.moves[g.moves.length - 1].cells || []) : [];
-  const PL = { TW: 'Triple word', DW: 'Double word', TL: 'Triple letter', DL: 'Double letter', ST: 'Center star' };
-  for (let i = 0; i < 225; i++) { const s = h('div', { class: 's ' + PREM[i], 'aria-label': PL[PREM[i]] || undefined }, PREM[i] ? h('span', { class: 'pm' }, PREM[i] === 'ST' ? '★' : PREM[i]) : ''); s.addEventListener('click', () => tapSquare(i)); sq.push(s); bd.append(s); }
+  const PM = premOf(g); const PL = { TW: 'Triple word', DW: 'Double word', TL: 'Triple letter', DL: 'Double letter', ST: 'Center star' };
+  for (let i = 0; i < 225; i++) { const s = h('div', { class: 's ' + PM[i], 'aria-label': PL[PM[i]] || undefined }, PM[i] ? h('span', { class: 'pm' }, PM[i] === 'ST' ? '★' : PM[i]) : ''); s.addEventListener('click', () => tapSquare(i)); sq.push(s); bd.append(s); }
   const rk = h('div', { class: 'rack', 'aria-label': 'Your tiles' }); const hint = h('div', { class: 'hint', 'aria-live': 'polite' });
   const zb = h('button', { class: 'btn', 'aria-label': zoom ? 'Zoom out' : 'Zoom in', onclick: () => { zoom = !zoom; LS.set('wzoom', zoom); bd.classList.toggle('zoom', zoom); zb.setAttribute('aria-label', zoom ? 'Zoom out' : 'Zoom in'); } }, icon('zoom'));
   const playBtn = h('button', { class: 'btn pri', id: 'wPlay', onclick: play }, 'Play');
