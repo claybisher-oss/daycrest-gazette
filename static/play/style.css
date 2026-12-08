@@ -507,3 +507,11 @@ button.btn.pick.on{border-color:var(--brand);background:var(--card-2);box-shadow
 .brt:disabled{cursor:default}
 textarea{width:100%;font:15px/1.4 var(--sans);padding:10px;border-radius:var(--r-sm);border:1px solid var(--soft);background:var(--card-2);color:var(--ink);resize:vertical}
 @media (prefers-reduced-motion:reduce){.c4c i.new,.caret,.tans.wrong,.grw.shake{animation:none}.mmc .f,.mmc .b{transition:none}}
+/* fantasy leagues */
+.fslot{width:42px;flex:none;font:700 12px var(--sans);letter-spacing:.04em;color:var(--muted)}
+.li.fsub{padding-top:0;border-top:none !important}
+.li.fsub .note{margin:0;flex:1}
+.fdet{margin-top:8px}.fdet summary{cursor:pointer;font-size:14px;color:var(--brand);min-height:32px;display:flex;align-items:center}
+.fup{display:flex;align-items:center;gap:12px}.fup>div:not(.av){flex:1;min-width:0}.fup>.btn{flex:none}.fup.me{border-color:var(--brand);box-shadow:0 0 0 2px color-mix(in srgb,var(--brand) 25%,transparent)}
+#fq{margin:6px 0 8px}
+@media (prefers-color-scheme:dark){.fdet summary{color:#8fd19e}}
