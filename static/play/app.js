@@ -1,4 +1,6 @@
-/* Daycrest Play — daily crossword, Wordle, and a two-player word game, with feedback that teaches Life OS what you like.
+/* Daycrest Play — daily puzzles, family games and kids' games, with feedback that teaches Life OS what you like.
+   app.js is the core (screens, sign-in, crossword, Wordle, Words, chess); daily.js, trivia.js, boards.js, kids.js and
+   social.js add the newer games and register their screens in routes before the app starts.
    Static PWA (GitHub Pages). Shared state + push go through a private Google Apps Script backend (CONFIG.backend). */
 'use strict';
 const $ = (s, el = document) => el.querySelector(s);
@@ -39,7 +41,22 @@ const ICONS = {
   knight: `<svg ${SV} stroke-width="1.7"><path d="M7 20h11M8 20c0-3 1.5-4.5 3.5-6.5-1.5.3-3 .2-4.2-.8L5.5 11 9 6.5V4l2 1.5c4 0 7 3 7 8.5V20" fill="currentColor" fill-opacity=".18"/><circle cx="11" cy="8.5" r=".6" fill="currentColor"/></svg>`,
   users: `<svg ${SV}><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-3.5 3.2-5.5 6.5-5.5s6 2 6.5 5.5"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 14.6c2.7.2 4.6 2 5 5"/></svg>`,
   cpu: `<svg ${SV}><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx=".5" fill="currentColor" stroke="none" opacity=".5"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/></svg>`,
-  flip: `<svg ${SV}><path d="M7 4v16M7 4 4 7M7 4l3 3M17 20V4M17 20l-3-3M17 20l3-3"/></svg>`
+  flip: `<svg ${SV}><path d="M7 4v16M7 4 4 7M7 4l3 3M17 20V4M17 20l-3-3M17 20l3-3"/></svg>`,
+  checkers: `<svg ${SV}><ellipse cx="12" cy="15" rx="8" ry="3.5"/><path d="M4 15v-3c0-1.9 3.6-3.5 8-3.5s8 1.6 8 3.5v3"/><ellipse cx="12" cy="12" rx="4" ry="1.4"/></svg>`,
+  c4: `<svg ${SV} stroke-width="1.6"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="9" r="1.6" fill="currentColor"/><circle cx="12" cy="13" r="1.6" fill="currentColor"/><circle cx="16" cy="9" r="1.6"/><circle cx="8" cy="15" r="1.6"/><circle cx="16" cy="15" r="1.6" fill="currentColor"/></svg>`,
+  dots: `<svg ${SV}><path d="M5 5h7M5 5v7M12 5v7M5 12h7" stroke-width="2.4"/><g fill="currentColor" stroke="none"><circle cx="5" cy="5" r="1.7"/><circle cx="12" cy="5" r="1.7"/><circle cx="19" cy="5" r="1.7"/><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/><circle cx="5" cy="19" r="1.7"/><circle cx="12" cy="19" r="1.7"/><circle cx="19" cy="19" r="1.7"/></g></svg>`,
+  spin: `<svg ${SV}><circle cx="12" cy="12" r="9"/><path d="M12 3v9l7.8 4.5M12 12l-7.8 4.5"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/></svg>`,
+  groups: `<svg ${SV} stroke-width="0"><g fill="currentColor"><rect x="3" y="3" width="8" height="5" rx="1.4"/><rect x="13" y="3" width="8" height="5" rx="1.4" opacity=".55"/><rect x="3" y="10" width="8" height="5" rx="1.4" opacity=".55"/><rect x="13" y="10" width="8" height="5" rx="1.4"/><rect x="3" y="17" width="18" height="4" rx="1.4"/></g></svg>`,
+  hex: `<svg ${SV} stroke-width="1.7"><path d="M12 7.5 15.5 9.5v4L12 15.5 8.5 13.5v-4z" fill="currentColor" stroke="none"/><path d="M12 2.5 15.5 4.5v3M8.5 4.5 12 2.5M5 9.5V5.6L8.5 4.5M5 13.5 2 12V8M19 9.5V5.6L15.5 4.5M19 13.5l3-1.5V8M8.5 19.5 12 21.5l3.5-2M5 13.5v3.9l3.5 2M19 13.5v3.9l-3.5 2"/></svg>`,
+  puzzle: `<svg ${SV}><path d="M4 8h3.5a2 2 0 1 1 4 0H15v3.5a2 2 0 1 1 0 4V19H4z"/><path d="M15 8h5v11h-5"/></svg>`,
+  kid: `<svg ${SV}><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c1 1.3 2.1 2 3.5 2s2.5-.7 3.5-2"/><circle cx="9" cy="10" r="1" fill="currentColor"/><circle cx="15" cy="10" r="1" fill="currentColor"/></svg>`,
+  crown: `<svg ${SV}><path d="M4 18h16M5 15l-1.5-8 5 4L12 5l3.5 6 5-4-1.5 8z"/></svg>`,
+  bracket: `<svg ${SV}><path d="M3 5h5v5H3M3 14h5v5H3M8 7.5h3v9H8M11 12h4M15 9h6v6h-6z"/></svg>`,
+  ball: `<svg ${SV}><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 3.8 5.5 3.8 9S14.5 18.5 12 21M12 3C9.5 5.5 8.2 8.5 8.2 12s1.3 6.5 3.8 9"/></svg>`,
+  star: `<svg ${SV}><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8L3.5 9.7l5.9-.9z"/></svg>`,
+  cards: `<svg ${SV}><rect x="3" y="6" width="10" height="14" rx="2"/><path d="M8 4.5 9 4h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M8 11.5l1.2 1.2L11 10.5"/></svg>`,
+  ttt: `<svg ${SV}><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/></svg>`,
+  fire: `<svg ${SV}><path d="M12 21c-4 0-6.5-2.6-6.5-6.2 0-3.3 2.4-5.4 3.8-8.3.4 2 1.3 3 2.4 3.6C12 7.4 13 5 13.5 3c3 2.8 5 6.4 5 10 0 4.6-2.5 8-6.5 8z"/></svg>`
 };
 const icon = (name, cls) => { const t = document.createElement('template'); t.innerHTML = ICONS[name] || ''; const s = t.content.firstChild; if (s && cls) s.setAttribute('class', cls); return s; };
 
@@ -49,6 +66,7 @@ function setTitle(s) { $('#ttl').textContent = s; document.title = s === 'Daycre
 let navTok = 0;
 function screen(title, isHome = false, back = 'home') {   // start a fresh screen with a gentle entrance
   setTitle(title); view.innerHTML = ''; view.classList.remove('enter'); void view.offsetWidth; view.classList.add('enter'); clearInterval(words._poll); clearInterval(chessGame._poll);
+  (screen.leave || []).forEach(f => { try { f(); } catch (e) {} }); screen.leave = [];
   screen.back = back; const b = $('#btnHome'); b.replaceChildren(icon(isHome ? 'crest' : 'back')); b.setAttribute('aria-label', isHome ? 'Daycrest Play home' : back === 'home' ? 'Back to today\'s puzzles' : 'Back');
   document.body.classList.remove('haskb'); return ++navTok;
 }
@@ -79,9 +97,10 @@ const fam = () => LS.get('family', null);
 const players = () => LS.get('players', null) || fam()?.players || [];
 const linked = () => !!(CONFIG.backend && me() && me().id !== 'solo' && (sess() || fam()));
 const nameOf = id => id === 'ai' ? 'Computer' : (players().find(p => p.id === id)?.name) || 'Someone';
-const AVC = 6;   // avatar colours: the same person gets the same colour everywhere
-const avClass = id => { let n = 0; for (const ch of String(id || '')) n = (n * 31 + ch.charCodeAt(0)) >>> 0; return 'av c' + (id === 'p1' ? 0 : id === 'p2' ? 1 : n % AVC); };
-const avatar = (id, name) => h('div', { class: avClass(id), 'aria-hidden': 'true' }, initials(name || nameOf(id)));
+const AVC = 6;   // avatar colours: the same person gets the same colour everywhere, unless they picked one
+const profOf = id => (players().find(p => p.id === id) || {}).p || (id === me()?.id ? LS.get('myprof', {}) : {});
+const avClass = id => { const pc = profOf(id).c; if (pc >= 0 && pc < 8) return 'av c' + pc; let n = 0; for (const ch of String(id || '')) n = (n * 31 + ch.charCodeAt(0)) >>> 0; return 'av c' + (id === 'p1' ? 0 : id === 'p2' ? 1 : n % AVC); };
+const avatar = (id, name) => { const e = profOf(id).e; return h('div', { class: avClass(id) + (e ? ' emo' : ''), 'aria-hidden': 'true' }, e || initials(name || nameOf(id))); };
 async function api(a, body = {}) {
   if (!CONFIG.backend) throw new Error('nobackend');
   const s = sess(), f = fam();
@@ -171,6 +190,23 @@ function keyboard(onKey, colors = {}) {
 let keyHandler = null;
 document.addEventListener('keydown', e => { if (!keyHandler || e.metaKey || e.ctrlKey || e.altKey) return; if ($('#sheet').classList.contains('show')) return; if (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return; keyHandler(e); });
 
+/* ---------------- add-ons ----------------
+   The newer games live in their own files (daily.js, trivia.js, boards.js, kids.js, social.js) and plug in here:
+   routes for their screens, cards for the home page (each a function of the family state that returns cards),
+   and hooks the core screens call. */
+const HOME = { daily: [], family: [], week: [], kids: [], more: [] };
+const HOOK = { reactBar: () => null, together: null };
+const TODAY_LBL = { crossword: 'Crossword', wordle: 'Wordle', groups: 'Groups', honeycomb: 'Honeycomb', chesspuzzle: 'Chess puzzle', trivia: 'Trivia' };
+const pillDone = (txt) => h('span', { class: 'pill go' }, icon('check'), txt);
+const sectHead = (t, more) => h('div', { class: 'sect' + (more ? ' withmore' : '') }, t, more || '');
+function chipRow(label, opts, get, set) {   // a labelled row of choice chips, one on at a time
+  return [h('div', { class: 'q sm' }, label), h('div', { class: 'chips', role: 'group', 'aria-label': label }, opts.map(([v, l]) => h('button', { class: 'chip' + (get() === v ? ' on' : ''), 'aria-pressed': String(get() === v),
+    onclick: e => { set(v); e.currentTarget.parentNode.querySelectorAll('.chip').forEach(c => { c.classList.toggle('on', c === e.currentTarget); c.setAttribute('aria-pressed', String(c === e.currentTarget)); }); } }, l)))];
+}
+const shuffle = (a, rnd = Math.random) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const seeded = seed => { let x = 0; for (const ch of String(seed)) x = (x * 31 + ch.charCodeAt(0)) >>> 0; x = x || 1; return () => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x / 4294967296; }; };
+const dayNum = (iso = today()) => Math.floor(new Date(iso + 'T12:00:00Z').getTime() / 864e5);
+
 /* ---------------- HOME ---------------- */
 function gameCard({ ic, tone, title, sub, status, onclick, off }) {
   return h('button', { class: 'card game' + (off ? ' off' : ''), onclick: off ? null : onclick, 'aria-disabled': off ? 'true' : null, type: 'button' },
@@ -196,6 +232,8 @@ async function home() {
     return gameCard({ ic, tone, title: x.name || 'Crossword', sub: x.title || '', onclick: () => go('crossword-' + x.id),
       status: s.solved ? h('span', { class: 'pill go' }, icon('check'), s.revealed ? 'Revealed' : (s.secs ? fmt(s.secs) : 'Solved')) : null }); });
   if (DAY && DAY.wordle) { total++; if (ws.done) solved++; }
+  const run = arr => arr.flatMap(f => { try { const r = f(st); return r == null ? [] : [].concat(r); } catch (e) { console.warn(e); return []; } });
+  const daily = run(HOME.daily); daily.forEach(c => { if (c.dataset.daily) { total++; if (c.dataset.done === '1') solved++; } });
   const twoCard = (kind) => { const T = KINDS[kind]; const gs = (st && st.games || []).filter(x => x.kind === kind);
     const mine = gs.filter(x => !x.over && x.turn === me().id).length, live = gs.filter(x => !x.over).length;
     const sub = !linked() ? T.pitch : mine ? (mine === 1 ? `Your move against ${nameOf(gs.find(x => !x.over && x.turn === me().id).players.find(p => p !== me().id))}` : `Your move in ${mine} games`)
@@ -206,7 +244,12 @@ async function home() {
     DAY && DAY.wordle ? gameCard({ ic: 'tiles', tone: 'gold', title: 'Daycrest Wordle', sub: DAY.wordle.hint ? `Theme: ${DAY.wordle.hint}` : 'Six tries, five letters', onclick: () => go('wordle'),
       status: ws.done ? h('span', { class: 'pill go' }, ws.won ? `${ws.rows.length}/6` : 'X/6') : null })
       : gameCard({ ic: 'tiles', tone: 'gold', title: 'Daycrest Wordle', sub: 'Today\'s word isn\'t posted yet', off: true }),
-    h('div', { class: 'sect' }, 'Play the family'), twoCard('words'), twoCard('chess'));
+    ...daily,
+    h('div', { class: 'sect' }, 'Play the family'), ...Object.keys(KINDS).filter(k => !KINDS[k].hidden).map(twoCard), ...run(HOME.family));
+  const week = run(HOME.week), kids = run(HOME.kids), more = run(HOME.more);
+  if (week.length) list.append(h('div', { class: 'sect' }, 'This week'), ...week);
+  if (kids.length) list.append(h('div', { class: 'sect' }, 'Kids\' corner'), ...kids);
+  if (more.length) list.append(h('div', { class: 'sect' }, 'Brackets and leagues'), ...more);
   list.removeAttribute('aria-busy');
   if (DAY && DAY.date !== d) list.insertBefore(h('div', { class: 'note' }, icon('info'), `Today's puzzles aren't out yet. Showing the latest set, from ${longDate(DAY.date)}.`), list.children[1]);
   $('.sub', hero).textContent = !total ? 'New puzzles come with the morning pages' : solved === total ? `All ${total} solved. Nicely done.` : `${solved} of ${total} solved`;
@@ -217,7 +260,7 @@ async function home() {
     const t = st.today; const ps = players().length ? players() : Object.keys(t).map(id => ({ id, name: id }));
     const order = ps.slice().sort((a, b) => (t[b.id] ? 1 : 0) - (t[a.id] ? 1 : 0));
     view.append(h('div', { class: 'sect' }, 'Today on the board'), h('div', { class: 'card' }, h('div', { class: 'board-today' }, order.map(p => { const r = t[p.id] || {};
-      const bits = [r.crossword ? ['Crossword ', r.crossword] : null, r.wordle ? ['Wordle ', r.wordle] : null].filter(Boolean);
+      const bits = Object.keys(TODAY_LBL).filter(k => r[k]).map(k => [TODAY_LBL[k] + ' ', r[k]]);
       return h('div', { class: 'who' }, avatar(p.id, p.name), h('div', { class: 'res' }, h('b', {}, p.id === me().id ? 'You' : p.name), ' · ',
         bits.length ? bits.map(([k, v], j) => [j ? ' · ' : '', k, h('b', {}, v)]).flat() : 'not yet')); }))));
   }
@@ -232,12 +275,23 @@ async function home() {
 }
 
 /* ---------------- CROSSWORD ---------------- */
-function crossword(id) {
-  const all = XWS(); const X = all.find(x => x.id === id) || all[0];
-  screen(X ? (X.name || 'Crossword') : 'Crossword');
-  if (!X) { view.append(h('div', { class: 'card center' }, icon('grid'), h('h2', {}, 'Not posted yet'), h('div', { class: 'muted' }, 'Today\'s crossword goes up with the morning pages.'))); return; }
-  const R = X.R, C = X.C, S = dec(X.s), key = xwKey(X.id);
-  const st = LS.get(key, { fill: {}, t0: Date.now(), solved: false, votes: {} }); if (!st.t0) st.t0 = Date.now();
+function crossword(id, room) {   // room: a "solve together" game from the server; letters sync with everyone in it
+  const all = XWS(); const X = all.find(x => x.id === id) || (room ? null : all[0]);
+  screen(X ? (X.name || 'Crossword') + (room ? ' · together' : '') : 'Crossword', false, room ? 'home' : 'home');
+  if (!X) { view.append(h('div', { class: 'card center' }, icon('grid'), h('h2', {}, room ? 'That puzzle has moved on' : 'Not posted yet'), h('div', { class: 'muted' }, room ? `This room was for ${room.name || 'a crossword'} on ${longDate(room.date)}, and the app now has a newer set.` : 'Today\'s crossword goes up with the morning pages.'))); return; }
+  const R = X.R, C = X.C, S = dec(X.s), key = room ? 'xr-' + room.id : xwKey(X.id);
+  const st = room ? { fill: { ...(room.fill || {}) }, t0: room.created || Date.now(), solved: !!room.over, secs: room.secs, revealed: room.revealed, votes: LS.get(key, {}).votes || {} }
+    : LS.get(key, { fill: {}, t0: Date.now(), solved: false, votes: {} }); if (!st.t0) st.t0 = Date.now();
+  const save = () => room ? LS.set(key, { votes: st.votes }) : LS.set(key, st);
+  let queue = {}, flushT = null, ver = room ? room.version || 0 : 0, by = room ? room.by || {} : {};
+  async function flush(extra = {}) {   // send our letters; take everyone else's back
+    clearTimeout(flushT); flushT = null; const cells = queue; queue = {};
+    try { const r = await api('xfill', { id: room.id, cells, ...extra }); if (r.version) ver = r.version; merge(r.fill || {}, r.by || {}); if (r.over && !st.solved) finishTogether(); }
+    catch (e) { Object.assign(queue, cells, queue); toast('Couldn\'t sync. Trying again…'); flushT = setTimeout(flush, 5000); }
+  }
+  function merge(fill, nb) { by = nb; for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) { const k = r + ',' + c; if (!open(r, c) || k in queue) continue; const ch = fill[k] || '';
+    if ((st.fill[k] || '') !== ch) { st.fill[k] = ch; els[r * C + c].querySelector('.v').textContent = ch; } els[r * C + c].dataset.by = by[k] && by[k] !== me().id ? avClass(by[k]).split(' ')[1] : ''; } paint(); }
+  function finishTogether() { st.solved = true; view.classList.add('solved'); document.body.classList.remove('haskb'); view.prepend(banner()); paint(); }
   const open = (r, c) => r >= 0 && c >= 0 && r < R && c < C && S[r * C + c] !== '.';
   const sol = (r, c) => S[r * C + c];
   let dir = 'A', pos = null;
@@ -259,19 +313,25 @@ function crossword(id) {
   const list = h('div', { class: 'cluelist' });
   const timer = h('span', { class: 'timer', id: 'xwTime', 'aria-label': 'Time' }, icon('clock'), h('span', {}, ''));
   const tools = h('div', { class: 'tools' }, h('button', { class: 'btn', onclick: check }, 'Check'), timer, h('button', { class: 'btn', id: 'xwRev', onclick: reveal }, 'Reveal'));
+  const together = !room && linked() && HOOK.together ? h('button', { class: 'btn block quiet together', onclick: () => HOOK.together(X, st) }, icon('users'), 'Solve this one together') : '';
+  const roomBar = room ? h('div', { class: 'roombar' }, h('div', { class: 'faces' }, room.players.map(p => avatar(p))), h('div', { class: 'small' }, h('b', {}, 'Solving together'), h('br', {}),
+    room.players.filter(p => p !== me().id).map(nameOf).join(', ') + ' · letters show up for everyone')) : '';
   const voteLbl = { up: 'Good clue', down: 'Weak clue', hard: 'Too hard' };
   ['A', 'D'].forEach(d => { list.append(h('h3', {}, d === 'A' ? 'Across' : 'Down')); X.cl[d].forEach(([n, t, L]) => {
-    const vid = n + d; const vb = (v, lab) => h('button', { class: (st.votes[vid] === v ? 'on' : ''), 'aria-label': voteLbl[v], title: voteLbl[v], onclick: (e) => { st.votes[vid] = v; LS.set(key, st); e.currentTarget.parentNode.querySelectorAll('button').forEach(b => b.classList.remove('on')); e.currentTarget.classList.add('on'); logEvent('vote', { game: 'crossword', id: X.id, clue: vid, text: t, answer: answerOf(d, n), vote: v }); } }, lab);
+    const vid = n + d; const vb = (v, lab) => h('button', { class: (st.votes[vid] === v ? 'on' : ''), 'aria-label': voteLbl[v], title: voteLbl[v], onclick: (e) => { st.votes[vid] = v; save(); e.currentTarget.parentNode.querySelectorAll('button').forEach(b => b.classList.remove('on')); e.currentTarget.classList.add('on'); logEvent('vote', { game: 'crossword', id: X.id, clue: vid, text: t, answer: answerOf(d, n), vote: v }); } }, lab);
     list.append(h('div', { class: 'cl', id: 'cl' + vid }, h('div', { class: 'tx', onclick: () => { const w = allWords.find(x => x.d === d && x.n == n); if (w) { dir = d; pos = w.w[0]; paint(); window.scrollTo({ top: 0, behavior: 'smooth' }); } } }, h('span', { class: 'num' }, n), `${t} (${L})`),
       h('div', { class: 'vote' }, vb('up', '👍'), vb('down', '👎'), vb('hard', '🤯'))));
   }); });
   const answerOf = (d, n) => { const w = allWords.find(x => x.d === d && x.n == n); return w ? w.w.map(([r, c]) => sol(r, c)).join('') : ''; };
-  const banner = () => h('div', { class: 'banner', role: 'status' }, icon('trophy'), h('div', {}, h('b', {}, st.revealed ? 'Answers revealed' : `Solved in ${fmt(st.secs || 0)}`), h('div', { class: 'small' }, 'Rate any clue below with 👍 👎 or 🤯.')));
+  const banner = () => h('div', { class: 'banner', role: 'status' }, icon('trophy'), h('div', {}, h('b', {}, st.revealed ? 'Answers revealed' : room ? 'Solved together' + (st.secs ? ` in ${fmt(st.secs)}` : '') : `Solved in ${fmt(st.secs || 0)}`), h('div', { class: 'small' }, 'Rate any clue below with 👍 👎 or 🤯.')));
   const kb = keyboard(k => type(k));
-  view.append(st.solved ? banner() : '', bar, h('div', { class: 'xw-wrap' }, grid), tools, list, h('div', { style: 'height:12px' }), kb);
+  view.append(st.solved ? banner() : '', roomBar, bar, h('div', { class: 'xw-wrap' }, grid), tools, together, list, h('div', { style: 'height:12px' }), kb);
+  if (room) { merge(st.fill, by); const poll = setInterval(async () => { if (document.hidden || flushT) return; try { const s2 = await api('game', { id: room.id }); if ((s2.version || 0) !== ver) { ver = s2.version; merge(s2.game.fill || {}, s2.game.by || {}); if (s2.game.over && !st.solved) finishTogether(); } } catch (e) {} }, 4000);
+    screen.leave.push(() => { clearInterval(poll); if (flushT) flush(); }); }
   if (st.solved) { view.classList.add('solved'); document.body.classList.remove('haskb'); } else view.classList.remove('solved');
   function v(r, c) { return st.fill[r + ',' + c] || ''; }
-  function set(r, c, ch) { st.fill[r + ',' + c] = ch; const e = els[r * C + c]; e.querySelector('.v').textContent = ch; if (ch) { e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); } LS.set(key, st); }
+  function set(r, c, ch) { st.fill[r + ',' + c] = ch; const e = els[r * C + c]; e.querySelector('.v').textContent = ch; e.dataset.by = ''; if (ch) { e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); } save();
+    if (room) { queue[r + ',' + c] = ch; if (!flushT) flushT = setTimeout(flush, 700); } }
   function paint() {
     els.forEach(e => e.classList.remove('cur', 'w')); list.querySelectorAll('.cl').forEach(e => e.classList.remove('on'));
     allWords.forEach(({ d, n, w }) => { const el = $('#cl' + n + d, list); if (el) el.classList.toggle('done', w.every(([r, c]) => v(r, c))); });
@@ -287,11 +347,12 @@ function crossword(id) {
     if (/^[A-Z]$/.test(k)) { const wasWord = wordAt(pos[0], pos[1], dir); set(pos[0], pos[1], k); if (!step(1)) { /* end of word */ } paint(); afterLetter(wasWord); }
   }
   function afterLetter(w) {
-    if (w && w.every(([r, c]) => v(r, c))) { const right = w.every(([r, c]) => v(r, c) === sol(r, c)); if (right && !st['done' + w[0]]) { st['done' + w[0]] = 1; LS.set(key, st); w.forEach(([r, c]) => { const e = els[r * C + c]; e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash'); }); } }
+    if (w && w.every(([r, c]) => v(r, c))) { const right = w.every(([r, c]) => v(r, c) === sol(r, c)); if (right && !st['done' + w[0]]) { st['done' + w[0]] = 1; save(); w.forEach(([r, c]) => { const e = els[r * C + c]; e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash'); }); } }
     const full = allWords.every(({ w }) => w.every(([r, c]) => v(r, c)));
     if (full) { const ok = allWords.every(({ w }) => w.every(([r, c]) => v(r, c) === sol(r, c)));
-      if (ok && !st.solved) { st.solved = true; st.secs = Math.round((Date.now() - st.t0) / 1000); LS.set(key, st); view.classList.add('solved'); document.body.classList.remove('haskb'); const tm = fmt(st.secs);
+      if (ok && !st.solved) { st.solved = true; st.secs = Math.round((Date.now() - st.t0) / 1000); save(); view.classList.add('solved'); document.body.classList.remove('haskb'); const tm = fmt(st.secs);
         view.prepend(banner()); window.scrollTo({ top: 0, behavior: 'smooth' });
+        if (room) { flush({ solved: true, secs: st.secs }); toast('Solved together!', 3000); return; }
         logEvent('solved', { game: 'crossword', id: X.id, name: X.name, secs: st.secs, time: tm }); toast(`Solved in ${tm}! Vote on clues below (👍 👎 🤯).`, 4000); setTimeout(() => rateGame(X.name || 'crossword', { id: X.id, secs: st.secs }), 1400); }
       else if (!ok) toast('Grid is full, but something is off. Try Check.'); }
   }
@@ -300,7 +361,7 @@ function crossword(id) {
   const unlocked = () => { const t = new Date(DAY.date + 'T00:00:00'); t.setHours(REVEAL()); return new Date() >= t; };
   async function reveal() { if (!unlocked()) { toast(`Answers unlock at ${REVEAL() % 12 || 12} ${REVEAL() < 12 ? 'AM' : 'PM'}`); return; }
     if (!st.solved && !(await confirmSheet('Reveal the answers?', 'This fills in the whole grid and ends today\'s solve.', 'Reveal'))) return;
-    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) if (open(r, c)) set(r, c, sol(r, c)); logEvent('reveal', { game: 'crossword', id: X.id }); const was = st.solved; if (!was) st.secs = Math.round((Date.now() - st.t0) / 1000); st.solved = true; st.revealed = true; LS.set(key, st); view.classList.add('solved'); document.body.classList.remove('haskb'); if (!was) view.prepend(banner()); paint(); }
+    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) if (open(r, c)) set(r, c, sol(r, c)); logEvent('reveal', { game: 'crossword', id: X.id }); const was = st.solved; if (room && !was) flush({ solved: true, revealed: true, secs: Math.round((Date.now() - st.t0) / 1000) }); if (!was) st.secs = Math.round((Date.now() - st.t0) / 1000); st.solved = true; st.revealed = true; save(); view.classList.add('solved'); document.body.classList.remove('haskb'); if (!was) view.prepend(banner()); paint(); }
   $('#xwRev').disabled = !unlocked();
   const tick = () => { const s = st.solved ? (st.secs || 0) : Math.round((Date.now() - st.t0) / 1000); const el = $('#xwTime span'); if (el) el.textContent = fmt(s); };
   clearInterval(crossword._t); crossword._t = setInterval(tick, 1000); tick();
@@ -478,7 +539,8 @@ async function words(id) {
     h('button', { class: 'btn', onclick: swap, disabled: !myTurn }, 'Swap'), h('button', { class: 'btn', onclick: pass, disabled: !myTurn }, 'Pass'), zb, h('button', { class: 'btn quiet', onclick: resign }, 'Resign'));
   const mvText = m => m.type === 'play' ? m.words.map(w => w.w).join(', ') + (m.bingo ? ' · bingo' : '') : (m.type === 'pass' ? 'Passed' : m.type === 'resigned' ? 'Resigned' : String(m.type || '').replace(/^swapped/, 'Swapped'));
   const log = g.moves.length ? h('div', {}, h('div', { class: 'sect' }, 'Recent moves'), h('div', { class: 'log card' }, g.moves.slice(-12).reverse().map(m => h('div', { class: 'mv' }, avatar(m.p, m.p === pid ? me().name : nameOf(m.p)), h('div', { class: 'w' }, mvText(m)), h('div', { class: 'pts' }, m.type === 'play' ? '+' + m.score : ''))))) : '';
-  view.append(score, h('div', { class: 'bd-wrap' }, bd), hint, rk, btns, log);
+  const RXB = HOOK.reactBar(id, S, () => g.moves.length);
+  view.append(score, h('div', { class: 'bd-wrap' }, bd), hint, rk, btns, RXB || '', log);
   function draw() {
     for (let i = 0; i < 225; i++) { const s = sq[i]; const t = g.board[i] || placed.find(p => p.i === i); s.querySelectorAll('.tl').forEach(x => x.remove()); s.classList.toggle('has', !!t);
       if (t) { const isP = !g.board[i]; s.append(h('div', { class: 'tl' + (isP ? ' p' : '') + (t.blank ? ' blank' : '') + (!isP && lastMove.includes(i) ? ' last' : '') }, t.l, h('sub', {}, t.blank ? '' : LV[t.l]))); } }
@@ -522,7 +584,7 @@ async function words(id) {
     ng.racks[pid] = r2; ng.zeros++; ng.moves.push({ p: pid, type: `swapped ${out.length}`, ts: Date.now() }); ng.turn = ng.players.find(x => x !== pid); endCheck(ng, pid); await commit(ng, `${me().name} swapped tiles`); }
   async function resign() { if (sending) return; if (!(await confirmSheet('Resign this game?', `${opp.name} wins, and you can start a new game.`, 'Resign', true))) return; const ng = JSON.parse(JSON.stringify(g)); ng.over = true; ng.resigned = pid; ng.moves.push({ p: pid, type: 'resigned', ts: Date.now() }); await commit(ng, `${me().name} resigned`); }
   draw();
-  clearInterval(words._poll); words._poll = setInterval(async () => { if (document.hidden || !document.body.contains(bd)) return; try { const s2 = await api('game', { id }); if ((s2.version || 0) !== ver && !placed.length && !$('#sheet').classList.contains('show')) words(id); } catch (e) {} }, 15000);
+  clearInterval(words._poll); words._poll = setInterval(async () => { if (document.hidden || !document.body.contains(bd)) return; try { const s2 = await api('game', { id }); if ((s2.version || 0) !== ver && !placed.length && !$('#sheet').classList.contains('show')) words(id); else if (RXB) RXB.update(s2); } catch (e) {} }, 15000);
 }
 function gameOverCard(g) { const pid = me().id; const [a, b] = g.players; const win = g.resigned ? g.players.find(x => x !== g.resigned) : g.scores[a] === g.scores[b] ? null : (g.scores[a] > g.scores[b] ? a : b);
   return h('div', { class: 'card center' }, icon('trophy'), h('div', { class: 'sect', style: 'margin:4px 0' }, 'Last game'),
@@ -556,7 +618,8 @@ async function fetchState() {
 }
 const ago = ts => { if (!ts) return ''; const m = Math.round((Date.now() - new Date(ts).getTime()) / 6e4); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : m < 2880 ? 'yesterday' : `${Math.round(m / 1440)} days ago`; };
 async function startGame(kind, opp, opts = {}) {
-  const pid = me().id; const g = kind === 'words' ? newGame(pid, opp) : newChess(pid, opp, opts.color);
+  const pid = me().id; const T = KINDS[kind]; const g = T.make ? T.make(pid, opp, opts) : kind === 'words' ? newGame(pid, opp) : newChess(pid, opp, opts.color);
+  if (opts.tourney) g.tourney = opts.tourney;
   try { const r = await api('newgame', { game: g });
     if (r.ok) { logEvent(kind + '-new', { opp }); closeSheet(); go(kind + '-' + r.id); }
     else if (r.reason === 'active' && r.id) { closeSheet(); toast(`You already have a game going with ${nameOf(opp)}`); go(kind + '-' + r.id); }
@@ -578,6 +641,7 @@ function pickOpponent(kind, games) {
 function gameRow(g) {
   const pid = me().id, opp = g.players.find(x => x !== pid), T = KINDS[g.kind]; let sub = '', pill = null;
   if (g.kind === 'words') sub = `You ${g.scores?.[pid] ?? 0} · ${nameOf(opp)} ${g.scores?.[opp] ?? 0}`;
+  else if (T.row) { sub = T.row(g, pid); if (g.over) pill = h('span', { class: 'pill' + (g.winner === pid ? ' go' : '') }, g.winner === pid ? 'Won' : g.winner === 'draw' ? 'Draw' : 'Lost'); }
   else { const white = g.players[0] === pid; sub = g.over ? chessResultText(g.result, g.reason, white ? 'w' : 'b') : `You're ${white ? 'White' : 'Black'} · ${g.n ? 'move ' + (Math.floor(g.n / 2) + 1) : 'no moves yet'}${g.drawOffer && g.drawOffer !== pid ? ' · draw offered' : ''}`; }
   if (!g.over && g.turn === pid) pill = h('span', { class: 'pill turn' }, 'Your turn');
   else if (g.over && g.kind === 'words') { const won = g.resigned ? g.resigned !== pid : (g.scores[pid] > g.scores[opp]); const tie = !g.resigned && g.scores[pid] === g.scores[opp]; pill = h('span', { class: 'pill' + (won ? ' go' : '') }, tie ? 'Tie' : won ? 'Won' : 'Lost'); }
@@ -588,12 +652,13 @@ async function lobby(kind) {
   const T = KINDS[kind]; const tok = screen(T.title); keyHandler = null;
   const top = h('div', { class: 'card center lobby-top' }, h('div', { class: 'gi ' + T.tone, style: 'width:56px;height:56px;margin:2px auto 10px;border-radius:16px' }, icon(T.icon)), h('h2', {}, T.title), h('div', { class: 'muted' }, T.pitch));
   view.append(top);
-  if (kind === 'chess') view.append(aiCard());
+  if (kind === 'chess') view.append(aiCard()); else if (T.aiCard) view.append(T.aiCard());
+  if (T.extra) view.append(T.extra());
   if (!linked()) { top.append(h('button', { class: 'btn pri', style: 'margin-top:14px', onclick: () => { LS.set('me', null); go('home'); } }, 'Sign in to play the family')); return; }
   const box = h('div', { 'aria-busy': 'true' }, skCard(), skCard()); view.append(box);
   const st = await fetchState(); if (tok !== navTok) return;
   if (!st || !st.v2) { box.replaceChildren(h('div', { class: 'note' }, icon('info'), st ? 'Family games are waiting on the Daycrest Play server update.' : 'Couldn\'t reach the family games. Check your connection.')); return; }
-  const gs = st.games.filter(g => g.kind === kind); const pid = me().id;
+  const gs = st.games.filter(g => g.kind === kind && !g.tourney); const pid = me().id;
   top.append(h('button', { class: 'btn pri', style: 'margin-top:14px', onclick: () => pickOpponent(kind, gs) }, 'New game'));
   const yours = gs.filter(g => !g.over && g.turn === pid), theirs = gs.filter(g => !g.over && g.turn !== pid), done = gs.filter(g => g.over).slice(0, 6);
   box.replaceChildren(...[
@@ -646,12 +711,12 @@ async function chessGame(id) {
   if (!id) return lobby('chess');
   const ai = id === 'ai'; const tok = screen(ai ? 'Chess · Computer' : 'Daycrest Chess', false, 'chess'); keyHandler = null;
   const pid = linked() ? me().id : 'me';
-  let g, ver = 0;
+  let g, ver = 0, RXB = null;
   if (ai) { const s = LS.get('chess-ai', null); if (!s) return aiSetup(), lobby('chess');
     g = { id: 'ai', kind: 'chess', players: s.human === 'w' ? [pid, 'ai'] : ['ai', pid], moves: s.moves, over: s.over, result: s.result, reason: s.reason, level: s.level }; }
   else {
     view.append(h('div', { class: 'sk', style: 'height:44px;margin:6px 0' }), h('div', { class: 'sk', style: 'aspect-ratio:1;border-radius:10px' }));
-    try { const S = await api('game', { id }); g = S.game; ver = S.version || 0; }
+    try { const S = await api('game', { id }); g = S.game; ver = S.version || 0; RXB = HOOK.reactBar(id, S, () => g.moves.length); }
     catch (e) { if (tok !== navTok) return; view.replaceChildren(h('div', { class: 'card center' }, icon('info'), h('h2', {}, e.message === 'nogame' ? 'That game isn\'t here' : 'Couldn\'t reach the game'), h('div', { class: 'muted' }, 'Check your connection and try again.'), h('button', { class: 'btn', style: 'margin-top:12px', onclick: () => chessGame(id) }, 'Try again'))); return; }
     if (tok !== navTok) return;
   }
@@ -701,7 +766,7 @@ async function chessGame(id) {
         over ? h('button', { class: 'btn pri', onclick: () => ai ? aiSetup() : startGame('chess', oppId, { color: myColor === 'w' ? 'b' : 'w' }) }, ai ? 'New game' : 'Rematch') : '',
         over && !ai ? h('button', { class: 'btn', onclick: () => rateGame('chess') }, 'Rate it') : '']);
     const offerCard = offer ? h('div', { class: 'card offer' }, h('div', { class: 'q' }, `${nameOf(oppId)} offers a draw`), h('div', { class: 'row', style: 'margin-top:10px' }, h('button', { class: 'btn', onclick: () => answerDraw(false) }, 'Keep playing'), h('button', { class: 'btn pri', onclick: () => answerDraw(true) }, 'Accept the draw'))) : '';
-    view.replaceChildren(bar(bottom() === 'w' ? 'b' : 'w'), h('div', { class: 'cb-wrap' }, bd), bar(bottom()), status, offerCard, btns, h('div', { class: 'sect' }, 'Moves'), movesEl);
+    view.replaceChildren(bar(bottom() === 'w' ? 'b' : 'w'), h('div', { class: 'cb-wrap' }, bd), bar(bottom()), status, offerCard, btns, RXB || '', h('div', { class: 'sect' }, 'Moves'), movesEl);
     movesEl.scrollLeft = movesEl.scrollWidth;
   };
   const draw = view2;
@@ -753,7 +818,7 @@ async function chessGame(id) {
   function answerDraw(yes) { const ng = JSON.parse(JSON.stringify(g)); ng.drawOffer = null; if (yes) { ng.over = true; ng.result = '1/2-1/2'; ng.reason = 'agreement'; } commit(ng, yes ? `${me().name} accepted the draw` : `${me().name} wants to keep playing`); }
   draw();
   if (ai && !R.over && !g.over && R.state.turn !== myColor) aiTurn();
-  if (!ai) { clearInterval(chessGame._poll); chessGame._poll = setInterval(async () => { if (document.hidden || pending || sending || $('#sheet').classList.contains('show')) return; try { const s2 = await api('game', { id }); if ((s2.version || 0) !== ver) chessGame(id); } catch (e) {} }, 15000); }
+  if (!ai) { clearInterval(chessGame._poll); chessGame._poll = setInterval(async () => { if (document.hidden || pending || sending || $('#sheet').classList.contains('show')) return; try { const s2 = await api('game', { id }); if ((s2.version || 0) !== ver) chessGame(id); else if (RXB) RXB.update(s2); } catch (e) {} }, 15000); }
 }
 function pickPromotion(color) {
   return new Promise(res => { let done = false; const fin = v => { if (done) return; done = true; closeSheet.onclose = null; closeSheet(); res(v); };
@@ -872,7 +937,7 @@ async function family() {
       sess() ? h('button', { class: 'btn quiet block', style: 'margin-top:10px', onclick: signOut }, 'Sign out on this phone') : h('button', { class: 'btn block', style: 'margin-top:10px', onclick: linkEmail }, icon('mail'), 'Add your email')));
   let r; try { r = await api('members'); } catch (e) { if (tok === navTok) listBox.replaceChildren(h('div', { class: 'li' }, h('span', { class: 'muted' }, 'Couldn\'t load the family list.'))); return; }
   if (tok !== navTok) return;
-  rememberPlayers(r.members.filter(m => m.status === 'active').map(m => ({ id: m.id, name: m.name })));
+  rememberPlayers(r.members.filter(m => m.status === 'active').map(m => ({ id: m.id, name: m.name, p: m.p || {} })));
   listBox.replaceChildren(...r.members.map(m => h('div', { class: 'li' }, avatar(m.id, m.name), h('div', { class: 'lt' }, h('b', {}, m.id === me().id ? `${m.name} (you)` : m.name),
     h('span', { class: 'small muted' }, m.status === 'invited' ? 'Invited · hasn\'t signed in yet' : m.id === me().id && m.email ? m.email : !m.hasEmail ? 'Plays on a phone set up with the family code' : m.admin ? 'Organizer' : 'Playing')),
     r.admin && m.id !== me().id ? h('button', { class: 'btn quiet', onclick: async () => { if (!(await confirmSheet(`Remove ${m.name}?`, 'They\'ll be signed out and taken off the family list. Finished games stay.', 'Remove', true))) return; try { await api('remove', { id: m.id }); toast(`${m.name} removed`); family(); } catch (e) { toast('Couldn\'t remove: ' + e.message); } } }, 'Remove') : '')));
@@ -907,34 +972,37 @@ function settings() {
     h('div', { class: 'sect' }, 'Player'),
     h('div', { class: 'list' }, h('div', { class: 'li' }, avatar(m?.id, m?.name), h('div', { class: 'lt' }, h('b', {}, m?.name || 'Not set'), h('span', { class: 'small muted' }, who)),
       linked() ? h('button', { class: 'btn quiet', onclick: () => go('family') }, 'Family') : h('button', { class: 'btn quiet', onclick: () => { LS.set('me', null); go('home'); } }, 'Sign in')),
-      fam() && !s && linked() ? h('div', { class: 'li' }, h('button', { class: 'btn block pri', onclick: linkEmail }, icon('mail'), 'Add your email to sign in anywhere')) : ''),
+      fam() && !s && linked() ? h('div', { class: 'li' }, h('button', { class: 'btn block pri', onclick: linkEmail }, icon('mail'), 'Add your email to sign in anywhere')) : '',
+      linked() && routes.profile ? li('Your profile', 'Picture, colour, tagline and favourite game', h('button', { class: 'btn quiet', onclick: () => go('profile') }, 'Edit')) : '',
+      linked() && routes.board ? li('Leaderboard', 'Points, streaks and records for the family', h('button', { class: 'btn quiet', onclick: () => go('board') }, 'Open')) : ''),
     h('div', { class: 'sect' }, 'Notifications'),
     h('div', { class: 'list' },
       li('Daily reminder', 'When today\'s puzzles are ready', hour),
-      li('Your turn', 'A ping when it\'s your move in Words or chess', turnsSw),
+      li('Your turn', 'A ping when it\'s your move in a family game', turnsSw),
       li('Family puzzle news', 'When someone solves today\'s crossword or Wordle', solvedSw),
       h('div', { class: 'li' }, h('button', { class: 'btn block' + (pushOn ? '' : ' pri'), onclick: enablePush }, icon('bell'), pushOn ? 'Re-register this device' : 'Turn on notifications on this device'))),
     h('div', { class: 'sect' }, 'Quick questions'),
     h('div', { class: 'list' }, li('Pause the quick questions', 'They help Life OS learn what you like', askSw)),
     h('div', { class: 'sect' }, 'Wordle'),
     h('div', { class: 'list' }, h('div', { class: 'stats' }, stat(sts.played, 'Played'), stat(sts.played ? Math.round(sts.won / sts.played * 100) : 0, 'Win %'), stat(sts.streak, 'Streak'), stat(sts.max, 'Best'))),
-    h('div', { class: 'foot' }, 'Daycrest Play', h('br', {}), 'Word list from atebits/Words (MIT, via sindresorhus/word-list)', h('br', {}), 'Chess pieces by Colin M.L. Burnett (GPLv2+)'));
+    h('div', { class: 'foot' }, 'Daycrest Play', h('br', {}), 'Word list from atebits/Words (MIT, via sindresorhus/word-list)', h('br', {}), 'Chess pieces by Colin M.L. Burnett (GPLv2+)', h('br', {}), 'Trivia, Groups, Honeycomb and chess puzzles made for Daycrest Play'));
   askOff.addEventListener('change', () => { LS.set('askOff', askOff.checked); toast(askOff.checked ? 'Questions paused' : 'Questions back on'); });
   turns.addEventListener('change', save); hour.addEventListener('change', save); solvedOn.addEventListener('change', save);
 }
 
 /* ---------------- router ---------------- */
-const routes = { home, crossword, wordle, words, chess: () => chessGame(), family, settings };
+const routes = { home, crossword: id => crossword(id), wordle, words: id => words(id), chess: id => chessGame(id), family, settings };
 async function go(name) {
   closeSheet.onclose = null; closeSheet(); clearInterval(crossword._t); view.classList.remove('solved');
   $('#btnSettings').style.visibility = ''; $('#btnHome').style.visibility = '';
   if (location.hash.slice(1) !== name) history.replaceState(null, '', '#' + name);
   if (!DAY && name !== 'home') await loadDay();
   const [base, ...rest] = name.split('-'); const arg = rest.join('-');
-  if (base === 'crossword') crossword(arg); else if (base === 'words' && arg) words(arg); else if (base === 'chess' && arg) chessGame(arg); else (routes[name] || home)(); window.scrollTo(0, 0); }
+  (routes[base] || home)(arg || undefined); window.scrollTo(0, 0); }
 $('#btnHome').onclick = () => go(screen.back || 'home'); $('#btnSettings').onclick = () => go('settings');
 $('#btnSettings').replaceChildren(icon('gear')); $('#btnHome').replaceChildren(icon('crest'));
 window.addEventListener('hashchange', () => go(location.hash.slice(1) || 'home'));
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(saveSWConfig).catch(() => {});
 document.addEventListener('visibilitychange', () => { if (!document.hidden) flushOutbox(); });
-go(location.hash.slice(1) || 'home');
+// start once every script has had its turn to add screens and cards
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => go(location.hash.slice(1) || 'home')); else setTimeout(() => go(location.hash.slice(1) || 'home'));
