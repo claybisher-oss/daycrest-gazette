@@ -87,7 +87,7 @@
     colors: ['Green', 'Gold'],
     board(cur, ui) {
       const o = C4.over(cur); const win = new Set(o && o.cells || []); const ms = ui.canMove ? C4.moves(cur) : [];
-      const bd = h('div', { class: 'c4', role: 'grid', 'aria-label': 'Connect Four board' });
+      const bd = h('div', { class: 'c4b', role: 'grid', 'aria-label': 'Connect Four board' });
       for (let i = 0; i < 42; i++) { const c = i % 7, p = cur.b[i];
         bd.append(h('div', { class: 'c4c' + (ms.includes(c) ? ' can' : ''), role: 'gridcell', 'aria-label': `column ${c + 1}${p !== '.' ? ', ' + C4.colors[+p].toLowerCase() : ''}`, onclick: () => { if (ms.includes(c)) ui.move(c); } },
           p !== '.' ? h('i', { class: 'p' + p + (cur.last === i ? ' new' : '') + (win.has(i) ? ' win' : '') }) : '')); }

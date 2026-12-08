@@ -76,7 +76,7 @@
     }
     draw();
   }
-  HOME.week.push(st => { if (!linked() || !st || !st.v21) return null; const c = LS.get('board', null);
+  HOME.fam.push(st => { if (!linked() || !st || !st.v21) return null; const c = LS.get('board', null);
     const sub = r => { if (!r) return 'Points and streaks for the whole family'; const rows = c.rows.slice().sort((a, b) => b.week - a.week); const i = rows.findIndex(x => x.id === me().id);
       return (r.week ? `You're ${['first', 'second', 'third'][i] || '#' + (i + 1)} this week with ${r.week} points` : 'No points yet this week. Solve a puzzle to start') + (r.streak ? ` · ${r.streak}-day streak` : ''); };
     const r0 = c && c.rows.find(x => x.id === me().id);
@@ -89,7 +89,7 @@
   const EMOJI = ['🦊', '🐻', '🐼', '🦁', '🐯', '🐸', '🐙', '🦉', '🐝', '🐢', '🐳', '🦄', '🐶', '🐱', '🐰', '🐨', '🌻', '🌵', '🍀', '🌙', '⭐', '🔥', '🌊', '⚡', '🍕', '🍩', '🍓', '☕', '🎸', '🎨', '📚', '⚽', '🏀', '🏈', '⚾', '🎣', '🚀', '🧩', '♟️', '🎲', '👑', '😎'];
   const FAVS = [['', 'None'], ['crossword', 'Crossword'], ['wordle', 'Wordle'], ['groups', 'Groups'], ['honeycomb', 'Honeycomb'], ['chesspuzzle', 'Chess puzzle'], ['trivia', 'Trivia'], ['words', 'Words'], ['chess', 'Chess'], ['checkers', 'Checkers'], ['connect4', 'Connect Four'], ['dots', 'Dots and Boxes']];
   async function profile() {
-    const tok = screen('Your profile', false, 'settings'); keyHandler = null; if (!linked()) { view.append(needSignIn('Your profile')); return; }
+    const tok = screen('Your profile'); keyHandler = null; if (!linked()) { view.append(needSignIn('Your profile')); return; }
     const p = { ...profOf(me().id) }; const prev = h('div', { class: 'profprev' });
     const paint = () => { const fake = h('div', { class: 'av c' + (p.c >= 0 ? p.c : 0) + (p.e ? ' emo' : ''), 'aria-hidden': 'true' }, p.e || initials(me().name)); prev.replaceChildren(fake, h('div', {}, h('b', {}, me().name), h('div', { class: 'small muted' }, p.t || 'No tagline yet'))); };
     const emo = h('div', { class: 'emogrid', role: 'group', 'aria-label': 'Picture' }, h('button', { class: 'em' + (!p.e ? ' on' : ''), onclick: e => pickE('', e) }, initials(me().name)), EMOJI.map(e => h('button', { class: 'em' + (p.e === e ? ' on' : ''), 'aria-label': e, onclick: ev => pickE(e, ev) }, e)));
@@ -97,13 +97,15 @@
     const cols = h('div', { class: 'colgrid', role: 'group', 'aria-label': 'Colour' }, Array.from({ length: 8 }, (_, i) => h('button', { class: 'av c' + i + (p.c === i ? ' on' : ''), 'aria-label': 'Colour ' + (i + 1), onclick: ev => { p.c = i; cols.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === ev.currentTarget)); paint(); } })));
     const tag = h('input', { type: 'text', maxlength: 40, value: p.t || '', placeholder: 'Crossword before coffee', id: 'pTag', oninput: () => { p.t = tag.value; paint(); } });
     const fav = h('select', { id: 'pFav' }, FAVS.map(([v, l]) => h('option', { value: v, selected: (p.f || '') === v }, l)));
+    const kidsIn = h('input', { type: 'checkbox', role: 'switch', 'aria-label': 'Show the kids\' corner' }); kidsIn.checked = !!p.k;
+    const kidsRow = h('div', { class: 'li', style: 'padding:12px 0 0;border:0' }, h('div', { class: 'lt' }, h('b', {}, 'Kids\' corner'), h('span', { class: 'small muted' }, 'Show tic-tac-toe and the other kids\' games on your Play tab')), h('label', { class: 'sw', style: 'margin:0' }, kidsIn, h('i', {})));
     const saveBtn = h('button', { class: 'btn pri block', style: 'margin-top:14px', onclick: save }, 'Save');
     const stats = h('div', {});
     view.append(h('div', { class: 'card' }, prev), h('div', { class: 'sect' }, 'Picture'), h('div', { class: 'card' }, emo), h('div', { class: 'sect' }, 'Colour'), h('div', { class: 'card' }, cols),
-      h('div', { class: 'card' }, h('label', { for: 'pTag', style: 'margin-top:0' }, 'Tagline'), tag, h('label', { for: 'pFav' }, 'Favourite game'), fav, saveBtn), stats);
+      h('div', { class: 'card' }, h('label', { for: 'pTag', style: 'margin-top:0' }, 'Tagline'), tag, h('label', { for: 'pFav' }, 'Favourite game'), fav, kidsRow, saveBtn), stats);
     paint();
-    async function save() { p.f = fav.value || undefined; p.t = tag.value.trim(); saveBtn.disabled = true;
-      try { const r = await api('profile', { profile: p }); if (!r.ok) throw new Error('not saved'); LS.set('myprof', r.profile); rememberPlayers(players().map(x => x.id === me().id ? { ...x, p: r.profile } : x)); toast('Saved'); go('settings'); }
+    async function save() { p.f = fav.value || undefined; p.t = tag.value.trim(); p.k = kidsIn.checked ? 1 : undefined; saveBtn.disabled = true;
+      try { const r = await api('profile', { profile: p }); if (!r.ok) throw new Error('not saved'); LS.set('myprof', r.profile); rememberPlayers(players().map(x => x.id === me().id ? { ...x, p: r.profile } : x)); toast('Saved'); go(LS.get('tab', 'home')); }
       catch (e) { saveBtn.disabled = false; toast('Couldn\'t save: ' + e.message); } }
     try { const b = await getBoard(); if (tok !== navTok || !b.rows) return; const r = b.rows.find(x => x.id === me().id); if (!r) return;
       stats.append(h('div', { class: 'sect' }, 'Your record'), h('div', { class: 'list' }, h('div', { class: 'stats' }, h('div', {}, h('b', {}, r.streak), h('span', {}, 'Streak')), h('div', {}, h('b', {}, r.best), h('span', {}, 'Best streak')),
@@ -142,6 +144,8 @@
           catch (x) { e.currentTarget.disabled = false; toast('Couldn\'t start: ' + x.message); } } }, 'Start this week\'s tournament')),
       champs.length ? h('div', { class: 'sect' }, 'Past champions') : '', champs.length ? h('div', { class: 'list' }, champs.map(x => h('div', { class: 'li' }, avatar(x.champ), h('div', { class: 'lt' }, h('b', {}, who(x.champ)), h('span', { class: 'small muted' }, `${KINDS[x.kind]?.title || x.kind} · week of ${longDate(x.week)}`)), icon('trophy')))) : '');
   }
+  HOME.yours.push(st => { if (!linked() || !st || !st.tourney || st.tourney.over) return null; const t = st.tourney; const mine = myMatch(t, me().id); if (!mine) return null;
+    return gameCard({ ic: 'crown', tone: 'wine', title: 'Tournament match', sub: `${KINDS[t.kind].short || KINDS[t.kind].title} against ${nameOf(mine.M.a === me().id ? mine.M.b : mine.M.a)}`, onclick: () => go('tourney-' + t.id), status: h('span', { class: 'pill turn' }, 'Your match') }); });
   HOME.week.push(st => { if (!linked() || !st || !st.v21) return null; const t = st.tourney; const pid = me().id;
     if (!t) return gameCard({ ic: 'crown', tone: 'wine', title: 'Sunday tournament', sub: new Date().getDay() === 0 ? 'Starting soon, or start it yourself' : 'A family bracket starts each Sunday', onclick: () => go('tourney') });
     const mine = myMatch(t, pid);
@@ -225,17 +229,37 @@
   const pickTxt = L => L.status === 'drafting' ? `Pick ${L.pick + 1} of ${L.total}` : '';
   const keyNote = L => L.needsKey ? h('div', { class: 'note' }, icon('info'), L.canRun ? 'College stats need a free key from CollegeFootballData.com (one key covers football and men\'s basketball). Sign up there, then paste the key into the Daycrest Play Sheet\'s config tab as cfbd_key.' : 'Waiting on the organizer to connect college stats.') : '';
   const isTeams = L => L.sport === 'nba', weekly = L => L.sport === 'cfb' || L.sport === 'nfl', needsKeySport = L => L.sport === 'cfb' || L.sport === 'mcbb';
-  async function leagues() {
-    const tok = screen('Fantasy leagues'); keyHandler = null; if (!linked()) { view.append(needSignIn('Fantasy leagues')); return; }
-    const box = h('div', {}, h('div', { class: 'sk', style: 'height:240px' })); view.append(box); let D;
-    try { D = await api('leagues'); } catch (e) { if (tok === navTok) box.replaceChildren(fail('the leagues', leagues)); return; } if (tok !== navTok) return; if (!D.sports) { box.replaceChildren(serverOld()); return; }
-    const pid = me().id; const live = D.sports.filter(s => s.live || s.bracket), later = D.sports.filter(s => !s.live && !s.bracket);
-    const join = (sp, inIt) => async e => { e.currentTarget.disabled = true; try { const r = await api('leaguejoin', { sport: sp.id, join: !inIt }); if (r.ok) { toast(inIt ? 'Taken off the list' : (sp.live ? 'You\'re in the league' : 'You\'re in. We\'ll ping you when it starts.')); leagues(); } else { toast(r.reason === 'started' ? 'That draft has already started' : 'Couldn\'t save that'); leagues(); } } catch (x) { toast('Couldn\'t save: ' + x.message); leagues(); } };
+  HOME.yours.push(st => (st && st.ups || []).map(u => gameCard({ ic: 'ball', tone: 'green', title: 'Draft pick', sub: `You're up in the ${(u.name || 'fantasy league').replace(/^Family /, '')}`, onclick: () => go('league-' + u.id), status: h('span', { class: 'pill turn' }, 'Your pick') })));
+
+  /* ---------------- seasons: each sport shows from about a month before its season until it ends ---------------- */
+  const SEASONS = { nfl: ['08-01', '02-15'], cfb: ['07-25', '01-25'], mlb: ['02-20', '11-05'], nba: ['09-20', '06-25'], mcbb: ['10-05', '04-10'] };
+  const md = d => `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const inWin = (from, to, d = new Date()) => { const x = md(d); return from <= to ? x >= from && x <= to : x >= from || x <= to; };
+  const nextFrom = (from, d = new Date()) => { const [m, dd] = from.split('-').map(Number); let n = new Date(d.getFullYear(), m - 1, dd); if (n < d) n = new Date(d.getFullYear() + 1, m - 1, dd); return n; };
+  function madness(y) {   // Selection Sunday to the final: the final is the first Monday on or after April 5; Selection Sunday is 22 days before
+    const f = new Date(y, 3, 5); while (f.getDay() !== 1) f.setDate(f.getDate() + 1); const sel = new Date(f); sel.setDate(f.getDate() - 22); const end = new Date(f); end.setDate(f.getDate() + 1); return { sel, end };
+  }
+  const shortDate = d => d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  function bracketSeason(BL) {   // on while the tournament runs, or while this year's bracket is set up and not finished
+    const n = new Date(); const t0 = new Date(n.getFullYear(), n.getMonth(), n.getDate()); const M = madness(n.getFullYear());
+    const live = (BL || []).some(B => B.year === n.getFullYear() && B.results[62] == null);
+    const on = live || (t0 >= M.sel && t0 <= M.end); const next = t0 > M.end ? madness(n.getFullYear() + 1).sel : M.sel; return { on, next };
+  }
+
+  async function sports() {   // the Sports tab
+    const tok = screen('Sports', true); keyHandler = null; if (!me()) return; if (!linked()) { view.append(needSignIn('Brackets and fantasy leagues')); return; }
+    const box = h('div', {}, h('div', { class: 'sk', style: 'height:240px' })); view.append(box); let D, BR = null;
+    try { [D, BR] = await Promise.all([api('leagues'), api('brackets').catch(() => null)]); } catch (e) { if (tok === navTok) box.replaceChildren(fail('the leagues', sports)); return; } if (tok !== navTok) return; if (!D.sports) { box.replaceChildren(serverOld()); return; }
+    const pid = me().id; const leagueOf = sp => D.leagues.find(l => l.sport === sp.id && l.status !== 'done');
+    const isOn = sp => { const L = leagueOf(sp); return (SEASONS[sp.id] && inWin(...SEASONS[sp.id])) || (L && (L.status !== 'forming' || L.members.length)); };
+    const live = D.sports.filter(s => s.live && isOn(s)), later = D.sports.filter(s => s.live && !isOn(s));
+    const BS = bracketSeason(BR && BR.list);
+    const join = (sp, inIt) => async e => { e.currentTarget.disabled = true; try { const r = await api('leaguejoin', { sport: sp.id, join: !inIt }); if (r.ok) { toast(inIt ? 'Taken off the list' : (sp.live ? 'You\'re in the league' : 'You\'re in. We\'ll ping you when it starts.')); sports(); } else { toast(r.reason === 'started' ? 'That draft has already started' : 'Couldn\'t save that'); sports(); } } catch (x) { toast('Couldn\'t save: ' + x.message); sports(); } };
     const start = L => async e => { if (!await confirmSheet('Start the draft?', `${L.members.length} people are in. Nobody else can join once it starts, and the draft order is drawn at random.`, 'Start the draft')) return;
       const b = e.target; b.disabled = true; b.textContent = 'Loading players…';
       try { const r = await api('leaguestart', { id: L.id }); if (r.ok) { toast('The draft is on'); go('league-' + L.id); }
-        else { toast({ two: 'A draft needs at least two people', nokey: 'This league needs its stats key first', toomany: 'Too many people for one team each', feed: 'Couldn\'t load players from the stats feed. Try again later.', organizer: 'Only the organizer can start the draft' }[r.reason] || 'Couldn\'t start the draft', 4000); leagues(); } } catch (x) { toast('Couldn\'t start: ' + x.message); leagues(); } };
-    const row = sp => { if (sp.bracket) return h('div', { class: 'li' }, h('div', { class: 'gi blue', style: 'width:40px;height:40px;border-radius:12px' }, icon('bracket')), h('div', { class: 'lt' }, h('b', {}, sp.name), h('span', { class: 'small muted' }, 'The women\'s March Madness bracket challenge · ' + sp.season)), h('button', { class: 'btn', onclick: () => go('brackets-women') }, 'Bracket'));
+        else { toast({ two: 'A draft needs at least two people', nokey: 'This league needs its stats key first', toomany: 'Too many people for one team each', feed: 'Couldn\'t load players from the stats feed. Try again later.', organizer: 'Only the organizer can start the draft' }[r.reason] || 'Couldn\'t start the draft', 4000); sports(); } } catch (x) { toast('Couldn\'t start: ' + x.message); sports(); } };
+    const row = sp => {
       const L = D.leagues.find(l => l.sport === sp.id && l.status !== 'done'); const ms = L ? L.members : []; const inIt = ms.includes(pid);
       const sub = !L || L.status === 'forming' ? `${!sp.live ? 'Coming later' : sp.teams ? 'Draft NBA teams, a point per win' : 'Real players, points each morning'} · ${sp.season}${ms.length ? ` · ${ms.length} in` : ''}` : `${STAT[L.status]}${L.status === 'drafting' ? ' · ' + pickTxt(L) + ' · ' + who(L.up) + (L.up === pid ? ' are up' : ' is up') : ''}`;
       const btns = [];
@@ -245,15 +269,21 @@
           ms.length ? h('div', { class: 'faces sm' }, ms.slice(0, 6).map(id => avatar(id))) : ''), ...btns),
         L && L.status === 'forming' && L.canRun && sp.live ? h('div', { class: 'li fsub' }, needsKeySport(L) && L.needsKey ? keyNote(L) : h('button', { class: 'btn block', disabled: ms.length < 2, onclick: start(L) }, ms.length < 2 ? 'Start the draft (needs two people)' : 'Start the draft')) : '',
         L && L.status === 'forming' && !L.canRun && sp.live && needsKeySport(L) ? h('div', { class: 'li fsub' }, keyNote(L)) : ''); };
-    box.replaceChildren(h('div', { class: 'card' }, h('b', {}, 'Family fantasy leagues'), h('div', { class: 'small muted' }, 'Join, draft in turn, and points come in each morning from the games before. Everyone on your team scores, so there\'s no lineup to set.')),
-      h('div', { class: 'list' }, live.map(row)), later.length ? h('div', { class: 'sect' }, 'Coming later') : '', later.length ? h('div', { class: 'list' }, later.map(row)) : '',
-      h('div', { class: 'small muted', style: 'margin:10px 4px' }, 'Pro football stats come from nflverse\'s open data, posted the night after each game day. Baseball stats come from MLB. College stats come from CollegeFootballData.com and CollegeBasketballData.com. NBA wins are typed in by the organizer, or come from balldontlie.io once its free key is added.'));
+    const back = [...later.map(sp => ({ name: sp.name, when: nextFrom(SEASONS[sp.id][0]) })), ...(BS.on ? [] : [{ name: 'March Madness brackets', when: BS.next }])].sort((a, b) => a.when - b.when);
+    const bracketCard = BS.on ? gameCard({ ic: 'bracket', tone: 'blue', title: 'March Madness brackets', sub: (BR && BR.list || []).some(B => B.year === new Date().getFullYear()) ? 'Men\'s and women\'s, against the family' : 'Men\'s and women\'s · the organizer sets up the field', onclick: () => go('brackets') }) : '';
+    box.replaceChildren(
+      bracketCard ? h('div', { class: 'sect' }, 'Brackets') : '', bracketCard,
+      h('div', { class: 'sect' }, 'Fantasy leagues'), live.length ? h('div', { class: 'list' }, live.map(row)) : h('div', { class: 'card small muted' }, 'No sport is in season right now.'),
+      live.length ? h('div', { class: 'small muted hintline' }, 'Join, draft in turn, and points come in each morning from the games before. Everyone on your team scores, so there\'s no lineup to set.') : '',
+      back.length ? h('details', { class: 'card comeback', style: 'margin-top:16px' }, h('summary', {}, h('div', { class: 'gi ink', style: 'width:36px;height:36px;border-radius:10px' }, icon('clock')), h('div', {}, h('b', {}, 'Coming back'), h('div', { class: 'small muted' }, back.map(x => x.name).join(', '))), icon('chev', 'chev')),
+        h('div', { class: 'list', style: 'margin-top:10px;box-shadow:none;background:none' }, back.map(x => h('div', { class: 'li' }, h('div', { class: 'lt' }, h('b', {}, x.name), h('span', { class: 'small muted' }, `Shows up here ${shortDate(x.when)}`)))))) : '',
+      h('div', { class: 'small muted', style: 'margin:14px 4px' }, 'Pro football stats come from nflverse\'s open data, posted the night after each game day. Baseball stats come from MLB. College stats come from CollegeFootballData.com and CollegeBasketballData.com. NBA wins are typed in by the organizer, or come from balldontlie.io once its free key is added.'));
   }
   async function league(id) {
-    const tok = screen('Fantasy league', false, 'leagues'); keyHandler = null; if (!linked()) { view.append(needSignIn('Fantasy leagues')); return; }
+    const tok = screen('Fantasy league', false, 'sports'); keyHandler = null; if (!linked()) { view.append(needSignIn('Fantasy leagues')); return; }
     const box = h('div', {}, h('div', { class: 'sk', style: 'height:240px' })); view.append(box); let D, tab = 'stand', team = me().id, q = '', pos = '', dropId = null, poll = null;
     const pid = me().id;
-    async function load() { try { D = await api('league', { id }); } catch (e) { if (tok === navTok) box.replaceChildren(fail('the league', () => league(id))); return false; } if (tok !== navTok) return false; if (D.error) { box.replaceChildren(fail('the league', () => go('leagues'))); return false; } return true; }
+    async function load() { try { D = await api('league', { id }); } catch (e) { if (tok === navTok) box.replaceChildren(fail('the league', () => league(id))); return false; } if (tok !== navTok) return false; if (D.error) { box.replaceChildren(fail('the league', () => go('sports'))); return false; } return true; }
     if (!await load()) return;
     function stopPoll() { clearInterval(poll); poll = null; }
     function draw() {
@@ -333,8 +363,6 @@
       try { const r = await api('leagueend', { id }); if (r.ok) { toast('Season over'); await load(); draw(); } } catch (x) { toast('Couldn\'t end it: ' + x.message); } }
     draw();
   }
-  HOME.more.push(st => { if (!linked() || !st || !st.v21) return null; return [gameCard({ ic: 'bracket', tone: 'blue', title: 'March Madness brackets', sub: 'Men\'s and women\'s, against the family', onclick: () => go('brackets') }),
-    gameCard({ ic: 'ball', tone: 'green', title: 'Fantasy leagues', sub: 'Football, baseball and basketball, pro and college', onclick: () => go('leagues') })]; });
 
-  Object.assign(routes, { xroom, board, profile, tourney, brackets, leagues, league });
+  Object.assign(routes, { xroom, board, profile, tourney, brackets, leagues: sports, sports, league });
 })();
