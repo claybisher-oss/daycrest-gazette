@@ -55,9 +55,9 @@
   HOME.daily.push(st => roomCards(st));
 
   /* ---------------- leaderboard and streaks ---------------- */
-  const PTS_NOTE = 'Points: crossword 3; Wordle, Groups, Honeycomb, chess puzzle and the daily trivia 2 each; kids\' games 1; a family game win 3, a draw 1; a crossword solved together 2 each; a tournament win 5. Streaks count days with at least one daily puzzle.';
+  const PTS_NOTE = 'Points: crossword 3; Wordle, Groups, Honeycomb, chess puzzle and the daily trivia 2 each; kids\' games 1; a family game win 3, a draw 1; a crossword solved together 2 each; a tournament win 5; a weekly family challenge 2; a game night win 2. Streaks count days with at least one daily puzzle.';
   async function getBoard() { const b = await api('board'); if (b && b.rows) LS.set('board', b); return b; }
-  const GAMES = { words: 'Words', chess: 'Chess', checkers: 'Checkers', connect4: 'Connect Four', dots: 'Dots', trivia: 'Trivia' };
+  const GAMES = { words: 'Words', chess: 'Chess', checkers: 'Checkers', connect4: 'Connect Four', dots: 'Dots', trivia: 'Trivia', gamenight: 'Game night' };
   async function board() {
     const tok = screen('Leaderboard'); keyHandler = null; if (!linked()) { view.append(needSignIn('The leaderboard')); return; }
     const box = h('div', {}, h('div', { class: 'sk', style: 'height:220px' })); view.append(box); let B, tab = 'week';
@@ -71,7 +71,7 @@
           h('div', { class: 'lbr' }, h('b', {}, String(r[tab])), h('span', { class: 'small muted' }, 'pts')), h('div', { class: 'streak' + (r.streak ? ' on' : ''), 'aria-label': `${r.streak} day streak` }, icon('fire'), String(r.streak))))),
         h('div', { class: 'sect' }, 'Records'), h('div', { class: 'list' }, rows.map(r => { const w = Object.keys(GAMES).filter(k => r.wins[k]).map(k => `${GAMES[k]} ${r.wins[k]}`).join(' · ');
           return h('div', { class: 'li' }, avatar(r.id), h('div', { class: 'lt' }, h('b', {}, who(r.id)), h('span', { class: 'small muted' }, `${r.played} games · ${r.played - r.losses - r.draws} won${r.draws ? ` · ${r.draws} drawn` : ''}${w ? ' · ' + w : ''}`),
-            h('span', { class: 'small muted' }, `${r.solved} puzzles · best streak ${r.best} day${r.best === 1 ? '' : 's'}${r.champs ? ` · 🏆 ${r.champs} tournament${r.champs > 1 ? 's' : ''}` : ''}`))); })),
+            h('span', { class: 'small muted' }, `${r.solved} puzzles · best streak ${r.best} day${r.best === 1 ? '' : 's'}${r.champs ? ` · 🏆 ${r.champs} tournament${r.champs > 1 ? 's' : ''}` : ''}${r.chal ? ` · ${r.chal} challenge${r.chal > 1 ? 's' : ''}` : ''}`))); })),
         h('div', { class: 'small muted', style: 'margin-top:12px' }, PTS_NOTE), B.stale ? h('div', { class: 'note' }, icon('info'), 'Offline. Showing the last leaderboard.') : '');
     }
     draw();

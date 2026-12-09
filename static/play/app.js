@@ -196,8 +196,8 @@ document.addEventListener('keydown', e => { if (!keyHandler || e.metaKey || e.ct
    The newer games live in their own files (daily.js, trivia.js, boards.js, kids.js, social.js) and plug in here:
    routes for their screens, cards for the home page (each a function of the family state that returns cards),
    and hooks the core screens call. */
-const HOME = { yours: [], daily: [], family: [], week: [], kids: [], fam: [] };   // yours: "Your move" on Today; family/week/kids: Play; fam: Family
-const HOOK = { reactBar: () => null, together: null };
+const HOME = { yours: [], daily: [], family: [], week: [], kids: [], fam: [], together: [] };   // yours: "Your move" on Today; family/week/kids: Play; fam and together: Family
+const HOOK = { reactBar: () => null, together: null, datesRows: null, datesToday: null };   // datesRows/datesToday: anniversaries from family.js
 const TODAY_LBL = { crossword: 'Crossword', wordle: 'Wordle', groups: 'Groups', honeycomb: 'Honeycomb', chesspuzzle: 'Chess puzzle', trivia: 'Trivia' };
 const pillDone = (txt) => h('span', { class: 'pill go' }, icon('check'), txt);
 const sectHead = (t, more) => h('div', { class: 'sect' + (more ? ' withmore' : '') }, t, more || '');
@@ -290,6 +290,7 @@ async function home() {   // the Today tab
   $('.sub', hero).textContent = !total ? 'New puzzles come with the morning pages' : solved === total ? `All ${total} solved. Nicely done.` : `${solved} of ${total} solved` + (yours.length ? ` · ${yours.length} waiting on you` : '');
   const bdToday = players().filter(p => p.b && daysTo(p.b) === 0);
   if (bdToday.length) view.insertBefore(h('div', { class: 'note bday' }, icon('cake'), bdToday.some(p => p.id === pid) ? `Happy birthday, ${me().name}! 🎂` : `It's ${bdToday.map(p => p.name).join(' and ')}'s birthday today 🎂`), list);
+  (HOOK.datesToday ? HOOK.datesToday(st) : []).forEach(t => view.insertBefore(h('div', { class: 'note bday' }, icon('star'), t), list));
   if (fam() && !sess() && linked() && st && st.v2) view.insertBefore(h('div', { class: 'card upgrade' }, h('div', { class: 'row', style: 'flex-wrap:nowrap;align-items:flex-start;gap:12px' }, h('div', { class: 'gi gold', style: 'width:40px;height:40px;border-radius:12px' }, icon('mail')),
       h('div', {}, h('div', { class: 'q' }, 'Add your email'), h('div', { class: 'small muted' }, `Sign in with your email from now on, so you can play on any phone. Your games and scores stay with you, ${me().name}.`))),
     h('button', { class: 'btn pri block', style: 'margin-top:12px', onclick: linkEmail }, 'Add my email')), list);
@@ -325,12 +326,15 @@ async function famTab() {   // the Family tab
   const out = [];
   // birthdays: everyone's next one, soonest first
   const withB = ps.filter(p => p.b).map(p => ({ ...p, n: daysTo(p.b) })).sort((a, b) => a.n - b.n), noB = ps.filter(p => !p.b);
-  if (withB.length || noB.length) {
+  const dRows = HOOK.datesRows ? HOOK.datesRows(st, pid) : [];
+  if (withB.length || noB.length || dRows.length) {
     const when = n => n === 0 ? 'Today 🎂' : n === 1 ? 'Tomorrow' : n < 14 ? `In ${n} days` : '';
     const age = p => { if (!p.b.y) return ''; const n = new Date(); let a = n.getFullYear() - p.b.y; if (p.n > 0) a = a + 1; return ` · turns ${a}`; };
-    out.push(h('div', { class: 'sect' }, 'Birthdays'), h('div', { class: 'list' }, withB.map(p => h('div', { class: 'li' + (p.n === 0 ? ' me' : '') }, avatar(p.id, p.name), h('div', { class: 'lt' }, h('b', {}, p.id === pid ? `${p.name} (you)` : p.name),
+    const bRows = withB.map(p => ({ n: p.n, el: () => h('div', { class: 'li' + (p.n === 0 ? ' me' : '') }, avatar(p.id, p.name), h('div', { class: 'lt' }, h('b', {}, p.id === pid ? `${p.name} (you)` : p.name),
       h('span', { class: 'small muted' }, MONTHS[p.b.m - 1] + ' ' + p.b.d + (p.n === 0 ? '' : age(p)))), when(p.n) ? h('span', { class: 'pill' + (p.n === 0 ? ' go' : '') }, when(p.n)) : '',
-      p.id === pid ? h('button', { class: 'btn quiet', onclick: () => bdaySheet(p) }, 'Change') : ''))),
+      p.id === pid ? h('button', { class: 'btn quiet', onclick: () => bdaySheet(p) }, 'Change') : '') }));
+    out.push(h('div', { class: 'sect withmore' }, dRows.length || routes.dates ? 'Birthdays and dates' : 'Birthdays', routes.dates && st && st.v23 ? h('button', { class: 'linkbtn', onclick: () => go('dates') }, dRows.length ? 'Edit dates' : 'Add an anniversary') : ''),
+      h('div', { class: 'list' }, bRows.concat(dRows).sort((a, b) => a.n - b.n).map(r => r.el(r.n))),
       noB.length ? h('div', { class: 'small muted hintline' }, `No birthday yet for ${noB.map(p => p.id === pid ? 'you' : p.name).join(', ')}. ${noB.some(p => p.id !== pid) ? 'They\'ll be asked next time they open the app.' : ''}`) : '');
   }
   const today = st && st.today && Object.keys(st.today).length ? st.today : null;
@@ -339,6 +343,7 @@ async function famTab() {   // the Family tab
       const bits = Object.keys(TODAY_LBL).filter(k => r[k]).map(k => [TODAY_LBL[k] + ' ', r[k]]);
       return h('div', { class: 'who' }, avatar(p.id, p.name), h('div', { class: 'res' }, h('b', {}, p.id === pid ? 'You' : p.name), ' · ',
         bits.length ? bits.map(([k, v], j) => [j ? ' · ' : '', k, h('b', {}, v)]).flat() : 'not yet')); })))); }
+  const tog = runCards(HOME.together, st); if (tog.length) out.push(h('div', { class: 'sect' }, 'Together'), ...tog);
   const more = runCards(HOME.fam, st);
   out.push(h('div', { class: 'sect' }, 'The family'), ...more, h('button', { class: 'card game', type: 'button', onclick: () => go('family') },
     h('div', { class: 'faces' }, ps.slice(0, 5).map(p => avatar(p.id, p.name))), h('div', { class: 'meta' }, h('b', {}, 'Your family'), h('div', { class: 'small muted' }, ps.length > 1 ? `${ps.length} players · add someone` : 'Add your family')), icon('chev', 'chev')),
@@ -1039,14 +1044,14 @@ async function family() {
 }
 function settings() {
   screen('Settings'); keyHandler = null;
-  const prefs = LS.get('prefs', { hour: 7, turns: true, solved: true });
+  const prefs = LS.get('prefs', { hour: 7, turns: true, solved: true, fam: true });
   const sw = (checked, label) => { const i = h('input', { type: 'checkbox', role: 'switch', 'aria-label': label }); i.checked = !!checked; return [h('label', { class: 'sw', style: 'margin:0' }, i, h('i', {})), i]; };
   const hour = h('select', { 'aria-label': 'Daily reminder time' }, Array.from({ length: 18 }, (_, i) => i + 5).map(x => h('option', { value: x, selected: x === prefs.hour }, `${x % 12 || 12}:00 ${x < 12 ? 'AM' : 'PM'}`)));
-  const [turnsSw, turns] = sw(prefs.turns, 'Ping me when it\'s my turn'); const [solvedSw, solvedOn] = sw(prefs.solved !== false, 'Family puzzle news'); const [askSw, askOff] = sw(LS.get('askOff', false), 'Pause the quick questions'); const [kidsSw, kidsLocal] = sw(LS.get('kidsLocal', false), 'Show the kids\' corner');
+  const [turnsSw, turns] = sw(prefs.turns, 'Ping me when it\'s my turn'); const [solvedSw, solvedOn] = sw(prefs.solved !== false, 'Family puzzle news'); const [famSw, famOn] = sw(prefs.fam !== false, 'Family news'); const [askSw, askOff] = sw(LS.get('askOff', false), 'Pause the quick questions'); const [kidsSw, kidsLocal] = sw(LS.get('kidsLocal', false), 'Show the kids\' corner');
   kidsLocal.addEventListener('change', () => { LS.set('kidsLocal', kidsLocal.checked); toast(kidsLocal.checked ? 'Kids\' corner on' : 'Kids\' corner hidden'); });
   const sts = LS.get('wdStats', { played: 0, won: 0, streak: 0, max: 0 });
   const li = (title, sub, ctl) => h('div', { class: 'li' }, h('div', { class: 'lt' }, title, sub ? h('span', { class: 'small muted' }, sub) : ''), ctl || '');
-  const save = async () => { const p = { hour: +hour.value, turns: turns.checked, solved: solvedOn.checked }; LS.set('prefs', p); try { await api('prefs', { prefs: p }); toast('Saved'); } catch (e) { toast('Saved on this device'); } };
+  const save = async () => { const p = { hour: +hour.value, turns: turns.checked, solved: solvedOn.checked, fam: famOn.checked }; LS.set('prefs', p); try { await api('prefs', { prefs: p }); toast('Saved'); } catch (e) { toast('Saved on this device'); } };
   const pushOn = LS.get('pushOn', false); const m = me(); const s = sess();
   const stat = (n, l) => h('div', {}, h('b', {}, n), h('span', {}, l));
   const who = s ? `Signed in${s.email ? ' as ' + s.email : ''}` : fam() ? 'Connected with the family code' : 'Playing on this phone only';
@@ -1062,6 +1067,7 @@ function settings() {
       li('Daily reminder', 'When today\'s puzzles are ready', hour),
       li('Your turn', 'A ping when it\'s your move in a family game', turnsSw),
       li('Family puzzle news', 'When someone solves today\'s crossword or Wordle', solvedSw),
+      li('Family news', 'New prayer requests, recipes, game nights and the photo of the week', famSw),
       h('div', { class: 'li' }, h('button', { class: 'btn block' + (pushOn ? '' : ' pri'), onclick: enablePush }, icon('bell'), pushOn ? 'Re-register this device' : 'Turn on notifications on this device'))),
     h('div', { class: 'sect' }, 'Quick questions'),
     h('div', { class: 'list' }, li('Pause the quick questions', 'They help Life OS learn what you like', askSw),
@@ -1070,7 +1076,7 @@ function settings() {
     h('div', { class: 'list' }, h('div', { class: 'stats' }, stat(sts.played, 'Played'), stat(sts.played ? Math.round(sts.won / sts.played * 100) : 0, 'Win %'), stat(sts.streak, 'Streak'), stat(sts.max, 'Best'))),
     h('div', { class: 'foot' }, 'Daycrest Play', h('br', {}), 'Word list from atebits/Words (MIT, via sindresorhus/word-list)', h('br', {}), 'Chess pieces by Colin M.L. Burnett (GPLv2+)', h('br', {}), 'Trivia, Groups, Honeycomb and chess puzzles made for Daycrest Play'));
   askOff.addEventListener('change', () => { LS.set('askOff', askOff.checked); toast(askOff.checked ? 'Questions paused' : 'Questions back on'); });
-  turns.addEventListener('change', save); hour.addEventListener('change', save); solvedOn.addEventListener('change', save);
+  turns.addEventListener('change', save); hour.addEventListener('change', save); solvedOn.addEventListener('change', save); famOn.addEventListener('change', save);
 }
 
 /* ---------------- router ---------------- */
