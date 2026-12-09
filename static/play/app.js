@@ -917,14 +917,18 @@ function finishSignin(r, email) {
 }
 function codeForm(email, onCode, onResend, onBack) {   // the 6-digit step, shared by sign-in and "add your email"
   const inp = h('input', { type: 'text', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 6, pattern: '[0-9]*', id: 'otp', class: 'otp', placeholder: '000000', 'aria-label': '6-digit code' });
-  const btn = h('button', { class: 'btn pri block', onclick: () => submit() }, 'Sign in');
-  async function submit() { const v = inp.value.replace(/\D/g, ''); if (v.length !== 6) { inp.focus(); toast('Type the 6-digit code from the email'); return; }
-    btn.disabled = true; btn.textContent = 'Checking…'; const ok = await onCode(v); if (!ok) { btn.disabled = false; btn.textContent = 'Sign in'; inp.select(); } }
+  const btn = h('button', { class: 'btn pri block', onclick: () => submit() }, 'Sign in'); let busy = false;
+  async function submit() { if (busy) return; const v = inp.value.replace(/\D/g, ''); if (v.length !== 6) { inp.focus(); toast('Type the 6-digit code from the email'); return; }
+    busy = true; btn.disabled = true; btn.textContent = 'Checking…'; const ok = await onCode(v); busy = false; if (!ok) { btn.disabled = false; btn.textContent = 'Sign in'; inp.select(); } }
+  const again = h('button', { class: 'btn quiet' }, 'Send a new code');
+  const wait = secs => { again.disabled = true; const t = setInterval(() => { if (!document.body.contains(again)) return clearInterval(t); if (--secs <= 0) { clearInterval(t); again.disabled = false; again.textContent = 'Send a new code'; } else again.textContent = `Send a new code (${secs})`; }, 1000); again.textContent = `Send a new code (${secs})`; };
+  again.onclick = async () => { if (again.disabled) return; again.disabled = true; again.textContent = 'Sending…'; await onResend(); if (document.body.contains(again)) wait(45); };
+  wait(45);
   inp.addEventListener('input', () => { inp.value = inp.value.replace(/\D/g, '').slice(0, 6); if (inp.value.length === 6) submit(); });
   inp.addEventListener('keydown', e => { if (e.key === 'Enter') submit(); });
   setTimeout(() => inp.focus({ preventScroll: true }), 350);
-  return [h('div', { class: 'q', style: 'margin-top:0' }, 'Check your email'), h('div', { class: 'small muted', style: 'margin:2px 0 12px' }, 'We sent a 6-digit code to ', h('b', {}, email), '. It works for 10 minutes.'), inp,
-    h('div', { style: 'display:grid;gap:8px;margin-top:14px' }, btn, h('div', { class: 'row', style: 'justify-content:space-between' }, h('button', { class: 'btn quiet', onclick: onResend }, 'Send a new code'), onBack ? h('button', { class: 'btn quiet', onclick: onBack }, 'Different email') : ''))];
+  return [h('div', { class: 'q', style: 'margin-top:0' }, 'Check your email'), h('div', { class: 'small muted', style: 'margin:2px 0 12px' }, 'We sent a 6-digit code to ', h('b', {}, email), '. It works for 10 minutes. It can take a minute to arrive, so check spam too. If you get more than one email, any of the codes works.'), inp,
+    h('div', { style: 'display:grid;gap:8px;margin-top:14px' }, btn, h('div', { class: 'row', style: 'justify-content:space-between' }, again, onBack ? h('button', { class: 'btn quiet', onclick: onBack }, 'Different email') : ''))];
 }
 async function setup() {
   const tok = screen('Welcome'); keyHandler = null; $('#btnSettings').style.visibility = 'hidden'; $('#btnHome').style.visibility = 'hidden';
@@ -945,7 +949,7 @@ async function setup() {
   }
   async function send() {
     let r; try { r = await api('signin', { email, ...extra }); } catch (e) { toast('Couldn\'t reach Daycrest Play. Check your connection.'); return; }
-    if (r.ok) return stepCode();
+    if (r.ok) { if (r.recent) toast('We just sent you a code. Check your email.', 3500); else if (box.querySelector('#otp')) toast('New code sent', 2500); return stepCode(); }
     if (r.reason === 'notmember') return stepJoin(extra.join ? 'That family code didn\'t work.' : '');
     if (r.reason === 'claim') return stepClaim(r.claimable);
     toast(SIGNIN_MSG[r.reason] || 'Something went wrong. Try again.');
@@ -955,16 +959,18 @@ async function setup() {
     const fc = h('input', { type: 'text', id: 'jc', autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false', placeholder: 'Family code' });
     const btn = h('button', { class: 'btn pri block', onclick: async () => { if (!nm.value.trim()) { nm.focus(); toast('Type your name'); return; } if (!fc.value.trim()) { fc.focus(); toast('Type the family code'); return; }
       extra = { name: nm.value.trim(), join: fc.value.trim() }; btn.disabled = true; btn.textContent = 'Sending…'; await send(); if (document.body.contains(btn)) { btn.disabled = false; btn.textContent = 'Join the family'; } } }, 'Join the family');
-    box.replaceChildren(h('div', { class: 'q', style: 'margin-top:0' }, 'New here?'), h('div', { class: 'small muted', style: 'margin:2px 0 4px' }, h('b', {}, email), ' isn\'t on the family list yet. Join with the family code, or ask someone in the family to add your email under Family.'),
+    box.replaceChildren(h('div', { class: 'q', style: 'margin-top:0' }, 'First time signing in?'), h('div', { class: 'small muted', style: 'margin:2px 0 4px' }, 'Welcome! Type the family code once to connect ', h('b', {}, email), ' to the family. After that, your email is all you need. No code handy? Ask someone in the family to add your email under Family.'),
       err ? h('div', { class: 'hint err', style: 'margin:8px 0 0' }, err) : '',
       h('label', { for: 'jn' }, 'Your name'), nm, h('label', { for: 'jc' }, 'Family code'), fc,
       h('div', { style: 'display:grid;gap:8px;margin-top:14px' }, btn, h('button', { class: 'btn quiet block', onclick: stepEmail }, 'Use a different email')));
     setTimeout(() => (extra.name ? fc : nm).focus({ preventScroll: true }), 300);
   }
   function stepClaim(list) {
+    const pick = async (b, claim) => { if (box.dataset.busy) return; box.dataset.busy = '1'; box.querySelectorAll('button').forEach(x => x.disabled = true); const lbl = b.querySelector('.pn') || b; const was = lbl.textContent; lbl.textContent = 'Sending your code…';
+      extra.claim = claim; await send(); delete box.dataset.busy; if (document.body.contains(b)) { box.querySelectorAll('button').forEach(x => x.disabled = false); lbl.textContent = was; } };
     box.replaceChildren(h('div', { class: 'q', style: 'margin-top:0' }, 'Already playing on another phone?'), h('div', { class: 'small muted', style: 'margin:2px 0 12px' }, 'Pick yourself to keep your games and scores. Otherwise you\'ll join as someone new.'),
-      h('div', { class: 'picks' }, list.map(p => h('button', { class: 'btn block pick', onclick: () => { extra.claim = p.id; send(); } }, avatar(p.id, p.name), h('span', { class: 'pn' }, `I'm ${p.name}`)))),
-      h('div', { style: 'display:grid;gap:8px;margin-top:10px' }, h('button', { class: 'btn block', onclick: () => { extra.claim = 'new'; send(); } }, `No, I'm new${extra.name ? ' (' + extra.name + ')' : ''}`), h('button', { class: 'btn quiet block', onclick: stepEmail }, 'Start over')));
+      h('div', { class: 'picks' }, list.map(p => h('button', { class: 'btn block pick', onclick: e => pick(e.currentTarget, p.id) }, avatar(p.id, p.name), h('span', { class: 'pn' }, `I'm ${p.name}`)))),
+      h('div', { style: 'display:grid;gap:8px;margin-top:10px' }, h('button', { class: 'btn block', onclick: e => pick(e.currentTarget, 'new') }, `No, I'm new${extra.name ? ' (' + extra.name + ')' : ''}`), h('button', { class: 'btn quiet block', onclick: stepEmail }, 'Start over')));
   }
   function stepCode() {
     box.replaceChildren(...codeForm(email, async (otp) => {
